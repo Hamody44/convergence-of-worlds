@@ -255,8 +255,6 @@ func _on_path_card_input(event: InputEvent, path_value: PlayerStats.Path) -> voi
 		get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
-	if not path_panel.visible or stats.chosen_path != PlayerStats.Path.NONE:
-		return
 	var input_position := Vector2.ZERO
 	var is_pressed := false
 	if event is InputEventScreenTouch:
@@ -266,6 +264,26 @@ func _input(event: InputEvent) -> void:
 		input_position = event.position
 		is_pressed = event.pressed
 	if not is_pressed:
+		return
+	if soul_panel.visible and stats.chosen_path != PlayerStats.Path.NONE:
+		for stat_name in stat_plus_buttons:
+			var stat_button: Button = stat_plus_buttons[stat_name]
+			if stat_button.is_visible_in_tree() and not stat_button.disabled and stat_button.get_global_rect().has_point(input_position):
+				_on_stat_button_pressed(String(stat_name))
+				get_viewport().set_input_as_handled()
+				return
+		for skill_id in skill_buttons:
+			var skill_button: Button = skill_buttons[skill_id]
+			if skill_button.is_visible_in_tree() and not skill_button.disabled and skill_button.get_global_rect().has_point(input_position):
+				_unlock_skill(String(skill_id))
+				get_viewport().set_input_as_handled()
+				return
+		for action_button in [test_button, breakthrough_button, reset_button, close_button]:
+			if action_button != null and action_button.is_visible_in_tree() and not action_button.disabled and action_button.get_global_rect().has_point(input_position):
+				action_button.emit_signal("pressed")
+				get_viewport().set_input_as_handled()
+				return
+	if not path_panel.visible or stats.chosen_path != PlayerStats.Path.NONE:
 		return
 	for path_value in path_cards:
 		var card: Button = path_cards[path_value]
