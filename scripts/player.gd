@@ -492,7 +492,7 @@ func _skill_cooldown(skill_id: String) -> float:
 func _emit_skill_states() -> void:
 	if stats == null or stats.chosen_path == PlayerStats.Path.NONE:
 		return
-	var definitions := stats.get_skill_definitions()
+	var definitions: Array = stats.get_skill_definitions()
 	for index: int in range(3):
 		var definition: Dictionary = definitions[index]
 		var skill_id := String(definition.get("id", ""))

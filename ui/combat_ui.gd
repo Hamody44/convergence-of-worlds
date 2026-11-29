@@ -513,7 +513,7 @@ func _refresh_skill_button(slot: int) -> void:
 	var button: Button = skill_buttons[slot]
 	var state: Dictionary = skill_state.get(slot, {})
 	var skill_name := String(state.get("name", "Skill %d" % slot))
-	var definitions := player.stats.get_skill_definitions(is_arabic)
+	var definitions: Array = player.stats.get_skill_definitions(is_arabic)
 	if definitions.size() >= slot:
 		skill_name = String(definitions[slot - 1].get("name", skill_name))
 	var unlocked := bool(state.get("unlocked", false))
