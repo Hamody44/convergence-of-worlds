@@ -210,6 +210,8 @@ func _build_main_menu() -> void:
 	add_child(main_menu)
 
 func show_path_selection() -> void:
+	if main_menu != null:
+		main_menu.visible = false
 	if progression_ui != null:
 		progression_ui.path_panel.visible = true
 		progression_ui.soul_panel.visible = false
@@ -345,6 +347,8 @@ func _on_language_changed(arabic: bool) -> void:
 
 func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	get_tree().paused = false
+	if main_menu != null and not main_menu.menu_visible:
+		main_menu.visible = true
 
 func _on_skill_changed(skill_id: String, unlocked: bool) -> void:
 	if not unlocked:
