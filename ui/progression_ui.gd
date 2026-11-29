@@ -161,7 +161,7 @@ func _build_soul_panel() -> void:
 	close_button = Button.new()
 	close_button.custom_minimum_size = Vector2(110.0, 52.0)
 	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(func() -> void: soul_panel.visible = false)
+	close_button.pressed.connect(_close_soul_panel)
 	title_row.add_child(close_button)
 	soul_points_label = Label.new()
 	soul_points_label.add_theme_font_size_override("font_size", 21)
@@ -295,8 +295,18 @@ func _toggle_soul_panel() -> void:
 	if stats.chosen_path == PlayerStats.Path.NONE:
 		return
 	soul_panel.visible = not soul_panel.visible
+	_set_touch_ui_visible(not soul_panel.visible)
 	if soul_panel.visible:
 		_refresh_soul_panel()
+
+func _close_soul_panel() -> void:
+	soul_panel.visible = false
+	_set_touch_ui_visible(true)
+
+func _set_touch_ui_visible(value: bool) -> void:
+	var controller := get_parent()
+	if controller != null and controller.has_method("set_touch_ui_visible"):
+		controller.set_touch_ui_visible(value)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_soul_tree"):

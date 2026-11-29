@@ -90,14 +90,22 @@ func _toggle_panel() -> void:
 	quests_panel.visible = not quests_panel.visible
 	if quests_panel.visible:
 		paused_before_open = get_tree().paused
+		_set_touch_ui_visible(false)
 		get_tree().paused = true
 		_refresh_quests()
 	else:
+		_set_touch_ui_visible(true)
 		get_tree().paused = paused_before_open
 
 func _close_panel() -> void:
 	quests_panel.visible = false
+	_set_touch_ui_visible(true)
 	get_tree().paused = paused_before_open
+
+func _set_touch_ui_visible(value: bool) -> void:
+	var controller := get_parent()
+	if controller != null and controller.has_method("set_touch_ui_visible"):
+		controller.set_touch_ui_visible(value)
 
 func _refresh_quests() -> void:
 	if quest_content == null:

@@ -228,7 +228,13 @@ func _build_gear_panel() -> void:
 
 func _toggle_gear_panel() -> void:
 	gear_panel.visible = not gear_panel.visible
+	_set_touch_ui_visible(not gear_panel.visible)
 	if gear_panel.visible: _refresh_gear_panel()
+
+func _set_touch_ui_visible(value: bool) -> void:
+	var controller := get_parent()
+	if controller != null and controller.has_method("set_touch_ui_visible"):
+		controller.set_touch_ui_visible(value)
 
 func _refresh_gear_panel() -> void:
 	_refresh_equipment_hud()
@@ -427,9 +433,11 @@ func _on_quest_completed(quest_id: String) -> void:
 
 func _on_player_defeated() -> void:
 	respawn_overlay.visible = true
+	_set_touch_ui_visible(false)
 
 func _on_player_respawned() -> void:
 	respawn_overlay.visible = false
+	_set_touch_ui_visible(true)
 
 func _on_respawn_pressed() -> void:
 	if not player.is_defeated:

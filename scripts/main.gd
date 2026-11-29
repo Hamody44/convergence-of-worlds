@@ -157,6 +157,7 @@ func _build_chests() -> void:
 func _build_touch_ui() -> void:
 	touch_ui = TOUCH_UI_SCRIPT.new()
 	touch_ui.name = "TouchUI"
+	touch_ui.add_to_group("touch_ui")
 	add_child(touch_ui)
 	touch_ui.movement_changed.connect(_on_touch_movement_changed)
 	touch_ui.jump_pressed.connect(_on_touch_jump_pressed)
@@ -221,6 +222,10 @@ func show_path_selection() -> void:
 		progression_ui.soul_panel.visible = false
 		progression_ui.soul_tree_button.visible = false
 	get_tree().paused = true
+
+func set_touch_ui_visible(value: bool) -> void:
+	if touch_ui != null:
+		touch_ui.visible = value
 
 func _on_save_game_requested() -> void:
 	var saved := player.stats.save_to_disk()

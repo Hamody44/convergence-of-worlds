@@ -147,11 +147,18 @@ func _toggle_settings() -> void:
 		return
 	paused_before_open = get_tree().paused
 	settings_panel.visible = true
+	_set_touch_ui_visible(false)
 	get_tree().paused = true
 
 func _close_settings() -> void:
 	settings_panel.visible = false
+	_set_touch_ui_visible(true)
 	get_tree().paused = paused_before_open
+
+func _set_touch_ui_visible(value: bool) -> void:
+	var controller := get_parent()
+	if controller != null and controller.has_method("set_touch_ui_visible"):
+		controller.set_touch_ui_visible(value)
 
 func _toggle_language() -> void:
 	set_language(not is_arabic)

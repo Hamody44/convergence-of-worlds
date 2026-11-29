@@ -703,6 +703,7 @@ func _update_equipment_visuals() -> void:
 	armor_mesh.size = Vector3(1.05, 1.25, 0.62)
 	equipped_armor_visual.mesh = armor_mesh
 	equipped_armor_visual.position = Vector3(0.0, 1.05, 0.04)
+	equipped_armor_visual.visible = not stats.equipped_armor.is_empty()
 	equipped_armor_visual.material_override = _make_material(Color("#7c3aed") if not stats.equipped_armor.is_empty() else Color("#2563eb"), 0.35)
 	add_child(equipped_armor_visual)
 

@@ -174,6 +174,7 @@ func _make_button(parent: Node, text_value: String, height: float) -> Button:
 func show_main_menu() -> void:
 	menu_visible = true
 	confirm_new_journey = false
+	_set_touch_ui_visible(false)
 	menu_panel.visible = true
 	pause_panel.visible = false
 	pause_button.visible = false
@@ -185,6 +186,7 @@ func show_main_menu() -> void:
 
 func hide_main_menu() -> void:
 	menu_visible = false
+	_set_touch_ui_visible(true)
 	menu_panel.visible = false
 	pause_button.visible = true
 	menu_shade.visible = false
@@ -196,6 +198,7 @@ func hide_main_menu() -> void:
 func open_pause_menu() -> void:
 	if menu_visible:
 		return
+	_set_touch_ui_visible(false)
 	pause_panel.visible = true
 	menu_shade.visible = true
 	get_tree().paused = true
@@ -203,6 +206,7 @@ func open_pause_menu() -> void:
 
 func close_pause_menu() -> void:
 	pause_panel.visible = false
+	_set_touch_ui_visible(true)
 	menu_shade.visible = false
 	get_tree().paused = false
 	_play_click()
@@ -215,6 +219,10 @@ func handle_back() -> bool:
 		return true
 	open_pause_menu()
 	return true
+
+func _set_touch_ui_visible(value: bool) -> void:
+	if main_controller != null and main_controller.has_method("set_touch_ui_visible"):
+		main_controller.set_touch_ui_visible(value)
 
 func _on_continue_pressed() -> void:
 	_play_click()
