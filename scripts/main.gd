@@ -10,6 +10,7 @@ const TOUCH_UI_SCRIPT := preload("res://ui/touch_ui.gd")
 const PROGRESSION_UI_SCRIPT := preload("res://ui/progression_ui.gd")
 const COMBAT_UI_SCRIPT := preload("res://ui/combat_ui.gd")
 const SETTINGS_UI_SCRIPT := preload("res://ui/settings_ui.gd")
+const QUEST_UI_SCRIPT := preload("res://ui/quest_ui.gd")
 const SOUND_MANAGER_SCRIPT := preload("res://scripts/sound_manager.gd")
 const CHEST_SCENE := preload("res://scenes/loot_chest.tscn")
 
@@ -17,6 +18,7 @@ var player: ActionRPGPlayer
 var progression_ui: ProgressionUI
 var combat_ui: CombatUI
 var settings_ui: SettingsUI
+var quest_ui: QuestUI
 var boss: AreaBoss
 var portal: StagePortal
 var environment_resource: Environment
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_build_progression_ui()
 	_build_combat_ui()
 	_build_settings_ui()
+	_build_quest_ui()
 	_apply_stage_atmosphere()
 	if player.stats.chosen_path == PlayerStats.Path.NONE:
 		get_tree().paused = true
@@ -105,6 +108,7 @@ func _build_enemies() -> void:
 		enemy.experience_reward += (stage - 1) * 18
 		enemy.position = spawn_positions[index]
 		enemy.add_to_group("regular_enemy")
+		enemy.defeated.connect(_on_enemy_defeated)
 		add_child(enemy)
 
 func _build_boss() -> void:
@@ -171,6 +175,12 @@ func _build_settings_ui() -> void:
 	settings_ui.save_game_requested.connect(_on_save_game_requested)
 	settings_ui.load_game_requested.connect(_on_load_game_requested)
 
+func _build_quest_ui() -> void:
+	quest_ui = QUEST_UI_SCRIPT.new()
+	quest_ui.name = "QuestUI"
+	quest_ui.player = player
+	add_child(quest_ui)
+
 func _on_save_game_requested() -> void:
 	var saved := player.stats.save_to_disk()
 	settings_ui.show_save_result(saved)
@@ -203,6 +213,9 @@ func _on_load_game_requested() -> void:
 func _on_chest_open_requested() -> void:
 	if is_instance_valid(active_chest): active_chest.open_chest()
 
+func _on_enemy_defeated(_enemy: ActionRPGEnemy) -> void:
+	player.stats.advance_quest("first_hunt")
+
 func _on_boss_detection_started() -> void:
 	combat_ui.show_boss_bar(_boss_title(), boss.health, boss.maximum_health)
 
@@ -211,6 +224,7 @@ func _on_boss_health_changed(current: float, maximum: float) -> void:
 		combat_ui.show_boss_bar(_boss_title(), current, maximum)
 
 func _on_boss_defeated() -> void:
+	player.stats.advance_quest("boss_slayer")
 	combat_ui.hide_boss_bar()
 	portal.set_available(true)
 	combat_ui.show_portal_prompt(false)
@@ -240,6 +254,7 @@ func _on_chest_left() -> void:
 
 func _on_chest_opened(item: Dictionary) -> void:
 	player.stats.add_gear(item)
+	player.stats.advance_quest("treasure_seeker")
 	combat_ui.show_chest_prompt(false)
 	combat_ui.show_loot_message(item)
 	var manager := get_tree().get_first_node_in_group("sound_manager")
@@ -251,6 +266,7 @@ func _on_portal_activated() -> void:
 	combat_ui.fade_transition()
 	stage += 1
 	player.stats.set_stage(stage)
+	player.stats.advance_quest("world_walker", stage)
 	player.global_position = Vector3(0.0, 0.2, 6.0)
 	player.arena_spawn_position = player.global_position
 	_apply_stage_atmosphere()
@@ -286,6 +302,7 @@ func _on_language_changed(arabic: bool) -> void:
 	if is_instance_valid(combat_ui): combat_ui.set_language(arabic)
 	if is_instance_valid(progression_ui): progression_ui.set_language(arabic)
 	if is_instance_valid(settings_ui): settings_ui.set_language(arabic)
+	if is_instance_valid(quest_ui): quest_ui.set_language(arabic)
 
 func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	get_tree().paused = false

@@ -1,6 +1,8 @@
 class_name ActionRPGEnemy
 extends CharacterBody3D
 
+signal defeated(enemy: ActionRPGEnemy)
+
 @export var maximum_health: float = 90.0
 @export var detection_range: float = 11.0
 @export var melee_range: float = 2.1
@@ -156,6 +158,7 @@ func _defeat() -> void:
 	if player != null and player.stats != null:
 		player.stats.add_experience(experience_reward)
 		player.stats.advance_path_progress(0.5)
+	defeated.emit(self)
 	_spawn_death_effect()
 	body_visual.visible = false
 	eye_left.visible = false

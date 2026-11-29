@@ -13,6 +13,8 @@ signal ascension_changed(rank: int, progress: float)
 signal breakthrough_completed(new_rank: int)
 signal save_reset
 signal equipment_changed
+signal quest_updated(quest_id: String)
+signal quest_completed(quest_id: String)
 
 enum Path {
 	NONE,
@@ -35,6 +37,8 @@ const MAX_ASCENSION_RANK: int = 9
 @export var equipped_weapon: Dictionary = {}
 @export var equipped_armor: Dictionary = {}
 @export var inventory: Array[Dictionary] = []
+@export var quest_progress: Dictionary = {}
+@export var completed_quests: Array[String] = []
 
 @export_category("Ascension")
 @export var ascension_rank: int = 1
@@ -81,6 +85,12 @@ func get_damage_multiplier() -> float:
 func get_energy_multiplier() -> float:
 	return get_damage_multiplier()
 
+func get_level_title(arabic: bool = false) -> String:
+	var index := clampi((level - 1) / 5, 0, 5)
+	var english := ["Novice", "Awakened", "Pathfinder", "Ascendant", "Champion", "World Walker"]
+	var arabic_names := ["مبتدئ", "مستيقظ", "مكتشف المسار", "صاعد", "بطل", "جوّال العوالم"]
+	return String((arabic_names if arabic else english)[index])
+
 func choose_path(new_path: Path) -> bool:
 	if chosen_path != Path.NONE or new_path == Path.NONE:
 		return false
@@ -112,6 +122,42 @@ func add_experience(amount: int) -> void:
 func add_test_soul_point() -> void:
 	soul_points += 1
 	soul_points_changed.emit(soul_points)
+	save_to_disk()
+
+func get_quest_definitions() -> Array[Dictionary]:
+	return [
+		{"id": "first_hunt", "title": "First Hunt", "title_ar": "الصيد الأول", "description": "Defeat 3 Void Hunters.", "description_ar": "اهزم 3 من صيادي الفراغ.", "target": 3, "reward_xp": 100, "reward_soul": 1},
+		{"id": "treasure_seeker", "title": "Treasure Seeker", "title_ar": "باحث الكنوز", "description": "Open 2 loot chests.", "description_ar": "افتح صندوقي غنائم.", "target": 2, "reward_xp": 130, "reward_soul": 1},
+		{"id": "boss_slayer", "title": "Boss Slayer", "title_ar": "صائد الزعماء", "description": "Defeat an area boss.", "description_ar": "اهزم زعيم منطقة.", "target": 1, "reward_xp": 250, "reward_soul": 2},
+		{"id": "world_walker", "title": "World Walker", "title_ar": "جوّال العوالم", "description": "Reach Stage 3.", "description_ar": "صل إلى المرحلة الثالثة.", "target": 3, "reward_xp": 300, "reward_soul": 3}
+	]
+
+func get_quest_definition(quest_id: String) -> Dictionary:
+	for definition: Dictionary in get_quest_definitions():
+		if String(definition.get("id", "")) == quest_id:
+			return definition
+	return {}
+
+func get_quest_progress(quest_id: String) -> int:
+	return int(quest_progress.get(quest_id, 0))
+
+func is_quest_completed(quest_id: String) -> bool:
+	return quest_id in completed_quests
+
+func advance_quest(quest_id: String, amount: int = 1) -> void:
+	var definition := get_quest_definition(quest_id)
+	if definition.is_empty() or is_quest_completed(quest_id) or amount <= 0:
+		return
+	var target := int(definition.get("target", 1))
+	var new_value := mini(get_quest_progress(quest_id) + amount, target)
+	quest_progress[quest_id] = new_value
+	quest_updated.emit(quest_id)
+	if new_value >= target:
+		completed_quests.append(quest_id)
+		add_experience(int(definition.get("reward_xp", 0)))
+		soul_points += int(definition.get("reward_soul", 0))
+		soul_points_changed.emit(soul_points)
+		quest_completed.emit(quest_id)
 	save_to_disk()
 
 func set_stage(stage_number: int) -> void:
@@ -297,6 +343,8 @@ func _notify_loaded_state() -> void:
 	ascension_changed.emit(ascension_rank, ascension_progress)
 	progression_changed.emit()
 	equipment_changed.emit()
+	for definition: Dictionary in get_quest_definitions():
+		quest_updated.emit(String(definition.get("id", "")))
 
 func reset_save() -> void:
 	chosen_path = Path.NONE
@@ -308,6 +356,8 @@ func reset_save() -> void:
 	equipped_weapon = {}
 	equipped_armor = {}
 	inventory.clear()
+	quest_progress.clear()
+	completed_quests.clear()
 	ascension_rank = 1
 	ascension_progress = 0.0
 	strength = 1
@@ -331,7 +381,7 @@ func reset_save() -> void:
 	equipment_changed.emit()
 
 func _to_dictionary() -> Dictionary:
-	return {"chosen_path": int(chosen_path), "level": level, "experience": experience, "experience_to_next_level": experience_to_next_level, "soul_points": soul_points, "current_stage": current_stage, "equipped_weapon": equipped_weapon, "equipped_armor": equipped_armor, "inventory": inventory, "ascension_rank": ascension_rank, "ascension_progress": ascension_progress, "strength": strength, "wisdom": wisdom, "agility": agility, "speed": speed, "willpower": willpower, "body_soul_will_sync": body_soul_will_sync, "qi": qi, "magic_circles": magic_circles, "mana": mana, "aura": aura, "unlocked_skills": unlocked_skills.keys()}
+	return {"chosen_path": int(chosen_path), "level": level, "experience": experience, "experience_to_next_level": experience_to_next_level, "soul_points": soul_points, "current_stage": current_stage, "equipped_weapon": equipped_weapon, "equipped_armor": equipped_armor, "inventory": inventory, "quest_progress": quest_progress, "completed_quests": completed_quests, "ascension_rank": ascension_rank, "ascension_progress": ascension_progress, "strength": strength, "wisdom": wisdom, "agility": agility, "speed": speed, "willpower": willpower, "body_soul_will_sync": body_soul_will_sync, "qi": qi, "magic_circles": magic_circles, "mana": mana, "aura": aura, "unlocked_skills": unlocked_skills.keys()}
 
 func _apply_dictionary(data: Dictionary) -> void:
 	chosen_path = clampi(int(data.get("chosen_path", 0)), 0, 4) as Path
@@ -345,6 +395,14 @@ func _apply_dictionary(data: Dictionary) -> void:
 	inventory.clear()
 	for item in data.get("inventory", []):
 		if item is Dictionary: inventory.append(item)
+	quest_progress.clear()
+	var saved_quest_progress = data.get("quest_progress", {})
+	if saved_quest_progress is Dictionary:
+		for quest_id in saved_quest_progress.keys():
+			quest_progress[String(quest_id)] = int(saved_quest_progress[quest_id])
+	completed_quests.clear()
+	for quest_id in data.get("completed_quests", []):
+		completed_quests.append(String(quest_id))
 	ascension_rank = clampi(int(data.get("ascension_rank", 1)), 1, MAX_ASCENSION_RANK)
 	ascension_progress = clampf(float(data.get("ascension_progress", 0.0)), 0.0, 100.0)
 	strength = maxi(int(data.get("strength", 1)), 1)

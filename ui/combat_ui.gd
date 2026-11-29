@@ -33,6 +33,9 @@ var respawn_title: Label
 var respawn_subtitle: Label
 var respawn_button: Button
 var is_arabic: bool = false
+var status_flash_rect: ColorRect
+var previous_health: float = -1.0
+var previous_energy: float = -1.0
 
 func _ready() -> void:
 	layer = 10
@@ -48,6 +51,7 @@ func _ready() -> void:
 	player.stats.path_selected.connect(_on_path_selected)
 	player.stats.experience_changed.connect(_on_experience_changed)
 	player.stats.equipment_changed.connect(_refresh_gear_panel)
+	player.stats.quest_completed.connect(_on_quest_completed)
 	_on_health_changed(player.health, player.max_health)
 	_on_energy_changed(player.path_energy, player.max_path_energy, player._energy_name())
 	_on_experience_changed(player.stats.experience, player.stats.experience_to_next_level)
@@ -131,6 +135,13 @@ func _build_hud() -> void:
 	equipment_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	equipment_label.add_theme_font_size_override("font_size", 15)
 	bars.add_child(equipment_label)
+	status_flash_rect = ColorRect.new()
+	status_flash_rect.name = "StatusChangeFlash"
+	status_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	status_flash_rect.color = Color(1.0, 0.1, 0.1, 0.0)
+	status_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_flash_rect.z_index = 100
+	ui_root.add_child(status_flash_rect)
 
 	level_up_banner = Label.new()
 	level_up_banner.text = "LEVEL UP!"
@@ -323,6 +334,11 @@ func _on_health_changed(current: float, maximum: float) -> void:
 	health_bar.max_value = maximum
 	health_bar.value = current
 	hp_label.text = _tr("HEALTH  %.0f / %.0f", "الصحة  %.0f / %.0f") % [current, maximum]
+	if previous_health >= 0.0 and not is_equal_approx(previous_health, current):
+		var color := Color("#ef4444") if current < previous_health else Color("#22c55e")
+		_pulse_bar(health_bar, color)
+		_flash_status(color, 0.12)
+	previous_health = current
 
 func _on_energy_changed(current: float, maximum: float, energy_name: String) -> void:
 	if energy_bar == null:
@@ -334,16 +350,33 @@ func _on_energy_changed(current: float, maximum: float, energy_name: String) -> 
 		var names := {"WILL ENERGY": "طاقة الإرادة", "INNER QI": "الـ Qi الداخلي", "MANA": "الـ Mana", "AURA": "الـ Aura", "PATH ENERGY": "طاقة المسار"}
 		localized_name = String(names.get(localized_name, localized_name))
 	energy_name_label.text = "%s  %.0f / %.0f" % [localized_name, current, maximum]
+	if previous_energy >= 0.0 and not is_equal_approx(previous_energy, current):
+		_pulse_bar(energy_bar, Color("#38bdf8"))
+		_flash_status(Color("#38bdf8"), 0.07)
+	previous_energy = current
+
+func _pulse_bar(bar: ProgressBar, color: Color) -> void:
+	var original := bar.modulate
+	bar.modulate = color
+	var tween := bar.create_tween()
+	tween.tween_property(bar, "modulate", original, 0.28)
+
+func _flash_status(color: Color, strength: float) -> void:
+	if status_flash_rect == null:
+		return
+	status_flash_rect.color = Color(color.r, color.g, color.b, strength)
+	var tween := status_flash_rect.create_tween()
+	tween.tween_property(status_flash_rect, "color:a", 0.0, 0.3)
 
 func _on_experience_changed(current: int, maximum: int) -> void:
 	if xp_bar == null:
 		return
 	xp_bar.max_value = maximum
 	xp_bar.value = current
-	level_label.text = _tr("LEVEL %d  |  XP %d / %d" % [player.stats.level, current, maximum], "المستوى %d  |  XP %d / %d" % [player.stats.level, current, maximum])
+	level_label.text = _tr("LEVEL %d — %s  |  XP %d / %d" % [player.stats.level, player.stats.get_level_title(false), current, maximum], "المستوى %d — %s  |  XP %d / %d" % [player.stats.level, player.stats.get_level_title(true), current, maximum])
 
 func _on_player_level_up(new_level: int) -> void:
-	level_label.text = _tr("LEVEL %d  |  XP %d / %d" % [new_level, player.stats.experience, player.stats.experience_to_next_level], "المستوى %d  |  XP %d / %d" % [new_level, player.stats.experience, player.stats.experience_to_next_level])
+	level_label.text = _tr("LEVEL %d — %s  |  XP %d / %d" % [new_level, player.stats.get_level_title(false), player.stats.experience, player.stats.experience_to_next_level], "المستوى %d — %s  |  XP %d / %d" % [new_level, player.stats.get_level_title(true), player.stats.experience, player.stats.experience_to_next_level])
 	level_up_banner.text = _tr("LEVEL %d UP!" % new_level, "ارتفع المستوى إلى %d!" % new_level)
 	level_up_banner.visible = true
 	var tween := level_up_banner.create_tween()
@@ -360,6 +393,21 @@ func _on_breakthrough_completed(new_rank: int) -> void:
 	level_up_banner.visible = true
 	var tween := level_up_banner.create_tween()
 	tween.tween_interval(2.0)
+	tween.tween_property(level_up_banner, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.5)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(level_up_banner):
+			level_up_banner.visible = false
+			level_up_banner.modulate = Color.WHITE
+	)
+
+func _on_quest_completed(quest_id: String) -> void:
+	var definition := player.stats.get_quest_definition(quest_id)
+	var title := String(definition.get("title_ar", quest_id)) if is_arabic else String(definition.get("title", quest_id))
+	level_up_banner.text = _tr("QUEST COMPLETE\n%s" % title, "اكتملت المهمة\n%s" % title)
+	level_up_banner.visible = true
+	level_up_banner.modulate = Color.WHITE
+	var tween := level_up_banner.create_tween()
+	tween.tween_interval(2.2)
 	tween.tween_property(level_up_banner, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.5)
 	tween.tween_callback(func() -> void:
 		if is_instance_valid(level_up_banner):
