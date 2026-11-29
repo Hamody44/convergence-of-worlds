@@ -17,7 +17,7 @@ const CAMERA_SENSITIVITY: float = 0.012
 const KEYBOARD_CAMERA_TURN_SPEED: float = 2.4
 const BASE_JUMP_VELOCITY: float = 7.0
 const PROJECTILE_SCRIPT := preload("res://scripts/combat_projectile.gd")
-const PLAYER_MODEL_SCENE := preload("res://assets/modles/player.glb")
+const PLAYER_MODEL_SCENE := preload("res://assets/models/player.glb")
 
 var touch_move: Vector2 = Vector2.ZERO
 var camera_yaw: float = 0.0
