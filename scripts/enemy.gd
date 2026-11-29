@@ -224,7 +224,6 @@ func _spawn_attack_flash() -> void:
 	add_child(flash)
 	var tween := flash.create_tween()
 	tween.tween_property(flash, "scale", Vector3.ONE * 1.8, 0.16)
-	tween.tween_property(flash, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.16)
 	tween.tween_callback(flash.queue_free)
 
 func _spawn_death_effect() -> void:
@@ -239,7 +238,6 @@ func _spawn_death_effect() -> void:
 	var tween := ring.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(ring, "scale", Vector3.ONE * 2.2, 0.55)
-	tween.tween_property(ring, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.55)
 	tween.chain().tween_callback(ring.queue_free)
 
 func _make_material(color: Color, metallic: float) -> StandardMaterial3D:

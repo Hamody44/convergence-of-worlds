@@ -206,7 +206,6 @@ func _spawn_burst(color: Color, scale_value: float) -> void:
 	var tween := burst.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(burst, "scale", Vector3.ONE * scale_value, 0.65)
-	tween.tween_property(burst, "modulate", Color(1, 1, 1, 0), 0.65)
 	tween.chain().tween_callback(burst.queue_free)
 
 func _get_player() -> ActionRPGPlayer:

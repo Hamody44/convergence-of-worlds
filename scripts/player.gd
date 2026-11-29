@@ -548,7 +548,6 @@ func _spawn_ring_effect(color: Color, radius: float, duration: float) -> void:
 	var tween := ring.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(ring, "scale", Vector3.ONE * 1.35, duration)
-	tween.tween_property(ring, "modulate", Color(1.0, 1.0, 1.0, 0.0), duration)
 	tween.chain().tween_callback(ring.queue_free)
 
 func _spawn_shield_effect() -> void:
@@ -573,7 +572,7 @@ func _spawn_trail(from_position: Vector3, to_position: Vector3, color: Color) ->
 	trail.global_position = (from_position + to_position) * 0.5
 	trail.look_at(to_position, Vector3.UP)
 	var tween := trail.create_tween()
-	tween.tween_property(trail, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.45)
+	tween.tween_interval(0.45)
 	tween.tween_callback(trail.queue_free)
 
 func _spawn_box_effect(effect_position: Vector3, effect_size: Vector3, color: Color, duration: float) -> void:
@@ -588,7 +587,6 @@ func _spawn_box_effect(effect_position: Vector3, effect_size: Vector3, color: Co
 	var tween := effect.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(effect, "scale", Vector3(1.2, 1.2, 1.2), duration)
-	tween.tween_property(effect, "modulate", Color(1.0, 1.0, 1.0, 0.0), duration)
 	tween.chain().tween_callback(effect.queue_free)
 
 func _spawn_level_up_effect() -> void:
@@ -604,7 +602,6 @@ func _spawn_level_up_effect() -> void:
 	tween.set_parallel(true)
 	tween.tween_property(ring, "position:y", 3.0, 1.0)
 	tween.tween_property(ring, "scale", Vector3.ONE * 2.4, 1.0)
-	tween.tween_property(ring, "modulate", Color(1.0, 1.0, 1.0, 0.0), 1.0)
 	tween.chain().tween_callback(ring.queue_free)
 
 func _update_ascension_aura() -> void:
@@ -626,7 +623,6 @@ func _spawn_breakthrough_effect() -> void:
 	var tween := shockwave.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(shockwave, "scale", Vector3.ONE * 4.0, 0.75)
-	tween.tween_property(shockwave, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.75)
 	tween.chain().tween_callback(shockwave.queue_free)
 
 func _apply_camera_rotation() -> void:
