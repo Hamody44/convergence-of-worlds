@@ -285,7 +285,18 @@ func load_from_disk() -> bool:
 	is_loading = true
 	_apply_dictionary(parsed)
 	is_loading = false
+	_notify_loaded_state()
 	return chosen_path != Path.NONE
+
+func _notify_loaded_state() -> void:
+	path_selected.emit(chosen_path)
+	for stat_name: String in ["strength", "wisdom", "agility", "speed", "willpower"]:
+		stat_changed.emit(stat_name, int(get(stat_name)))
+	soul_points_changed.emit(soul_points)
+	experience_changed.emit(experience, experience_to_next_level)
+	ascension_changed.emit(ascension_rank, ascension_progress)
+	progression_changed.emit()
+	equipment_changed.emit()
 
 func reset_save() -> void:
 	chosen_path = Path.NONE

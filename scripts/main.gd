@@ -9,12 +9,14 @@ const PORTAL_SCENE := preload("res://scenes/stage_portal.tscn")
 const TOUCH_UI_SCRIPT := preload("res://ui/touch_ui.gd")
 const PROGRESSION_UI_SCRIPT := preload("res://ui/progression_ui.gd")
 const COMBAT_UI_SCRIPT := preload("res://ui/combat_ui.gd")
+const SETTINGS_UI_SCRIPT := preload("res://ui/settings_ui.gd")
 const SOUND_MANAGER_SCRIPT := preload("res://scripts/sound_manager.gd")
 const CHEST_SCENE := preload("res://scenes/loot_chest.tscn")
 
 var player: ActionRPGPlayer
 var progression_ui: ProgressionUI
 var combat_ui: CombatUI
+var settings_ui: SettingsUI
 var boss: AreaBoss
 var portal: StagePortal
 var environment_resource: Environment
@@ -35,6 +37,7 @@ func _ready() -> void:
 	_build_touch_ui()
 	_build_progression_ui()
 	_build_combat_ui()
+	_build_settings_ui()
 	_apply_stage_atmosphere()
 	if player.stats.chosen_path == PlayerStats.Path.NONE:
 		get_tree().paused = true
@@ -157,9 +160,45 @@ func _build_combat_ui() -> void:
 	combat_ui.name = "CombatUI"
 	combat_ui.player = player
 	add_child(combat_ui)
-	combat_ui.language_changed.connect(_on_language_changed)
 	combat_ui.portal_activate_requested.connect(_on_portal_activated)
 	combat_ui.chest_open_requested.connect(_on_chest_open_requested)
+
+func _build_settings_ui() -> void:
+	settings_ui = SETTINGS_UI_SCRIPT.new()
+	settings_ui.name = "SettingsUI"
+	add_child(settings_ui)
+	settings_ui.language_changed.connect(_on_language_changed)
+	settings_ui.save_game_requested.connect(_on_save_game_requested)
+	settings_ui.load_game_requested.connect(_on_load_game_requested)
+
+func _on_save_game_requested() -> void:
+	var saved := player.stats.save_to_disk()
+	settings_ui.show_save_result(saved)
+
+func _on_load_game_requested() -> void:
+	var loaded := player.stats.load_from_disk()
+	if not loaded:
+		settings_ui.show_load_result(false)
+		get_tree().paused = true
+		return
+	player.refresh_after_load()
+	stage = player.stats.current_stage
+	player.global_position = Vector3(0.0, 0.2, 6.0)
+	player.arena_spawn_position = player.global_position
+	active_chest = null
+	for chest in get_tree().get_nodes_in_group("loot_chest"):
+		if is_instance_valid(chest): chest.free()
+	for enemy in get_tree().get_nodes_in_group("regular_enemy"):
+		if is_instance_valid(enemy): enemy.free()
+	if is_instance_valid(boss): boss.free()
+	portal.set_available(false)
+	_apply_stage_atmosphere()
+	_build_enemies()
+	_build_boss()
+	_build_chests()
+	combat_ui.set_stage(stage)
+	settings_ui.show_load_result(true)
+	get_tree().paused = true
 
 func _on_chest_open_requested() -> void:
 	if is_instance_valid(active_chest): active_chest.open_chest()
@@ -244,7 +283,9 @@ func _boss_title() -> String:
 	return "ABYSSAL DEVOURER — وحش الهاوية"
 
 func _on_language_changed(arabic: bool) -> void:
+	if is_instance_valid(combat_ui): combat_ui.set_language(arabic)
 	if is_instance_valid(progression_ui): progression_ui.set_language(arabic)
+	if is_instance_valid(settings_ui): settings_ui.set_language(arabic)
 
 func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	get_tree().paused = false

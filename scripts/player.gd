@@ -405,6 +405,16 @@ func _sync_derived_stats() -> void:
 	health_changed.emit(health, max_health)
 	energy_changed.emit(path_energy, max_path_energy, _energy_name())
 
+func refresh_after_load() -> void:
+	_sync_derived_stats()
+	health = max_health
+	path_energy = max_path_energy
+	_update_ascension_aura()
+	_update_equipment_visuals()
+	health_changed.emit(health, max_health)
+	energy_changed.emit(path_energy, max_path_energy, _energy_name())
+	_emit_skill_states()
+
 func _on_stat_changed(_stat_name: String, _new_value: int) -> void:
 	_sync_derived_stats()
 

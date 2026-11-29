@@ -1,7 +1,6 @@
 class_name CombatUI
 extends CanvasLayer
 
-signal language_changed(arabic: bool)
 signal portal_activate_requested
 signal chest_open_requested
 
@@ -13,12 +12,12 @@ var xp_bar: ProgressBar
 var level_label: Label
 var hp_label: Label
 var energy_name_label: Label
+var equipment_label: Label
 var path_label: Label
 var skill_buttons: Dictionary = {}
 var skill_state: Dictionary = {}
 var level_up_banner: Label
 var respawn_overlay: PanelContainer
-var language_button: Button
 var stage_label: Label
 var boss_panel: PanelContainer
 var boss_title: Label
@@ -26,7 +25,6 @@ var boss_bar: ProgressBar
 var portal_button: Button
 var fade_rect: ColorRect
 var current_stage: int = 1
-var sound_button: Button
 var gear_button: Button
 var chest_button: Button
 var gear_panel: PanelContainer
@@ -59,6 +57,7 @@ func _ready() -> void:
 	_update_path_visibility(player.stats.chosen_path != PlayerStats.Path.NONE)
 	set_stage(player.stats.current_stage)
 	_refresh_gear_panel()
+	_refresh_equipment_hud()
 
 func _build_hud() -> void:
 	ui_root = Control.new()
@@ -69,25 +68,6 @@ func _build_hud() -> void:
 	ui_root.theme = _make_theme()
 	add_child(ui_root)
 
-	language_button = Button.new()
-	language_button.name = "LanguageToggle"
-	language_button.text = "عربي / EN"
-	language_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	language_button.position = Vector2(-390.0, 24.0)
-	language_button.size = Vector2(145.0, 64.0)
-	language_button.custom_minimum_size = Vector2(145.0, 64.0)
-	language_button.add_theme_font_size_override("font_size", 19)
-	language_button.focus_mode = Control.FOCUS_NONE
-	language_button.pressed.connect(_on_language_pressed)
-	ui_root.add_child(language_button)
-	sound_button = Button.new()
-	sound_button.text = "🔊"
-	sound_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	sound_button.position = Vector2(-555.0, 24.0)
-	sound_button.size = Vector2(64.0, 64.0)
-	sound_button.focus_mode = Control.FOCUS_NONE
-	sound_button.pressed.connect(_on_sound_pressed)
-	ui_root.add_child(sound_button)
 	gear_button = Button.new()
 	gear_button.text = "GEAR / العتاد"
 	gear_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -103,7 +83,7 @@ func _build_hud() -> void:
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(24.0, 70.0)
-	panel.size = Vector2(350.0, 224.0)
+	panel.size = Vector2(350.0, 310.0)
 	panel.add_theme_stylebox_override("panel", _make_style(Color(0.04, 0.08, 0.14, 0.9), Color("#45658f")))
 	ui_root.add_child(panel)
 	var margin := MarginContainer.new()
@@ -146,6 +126,11 @@ func _build_hud() -> void:
 	xp_bar.show_percentage = true
 	xp_bar.add_theme_font_size_override("font_size", 14)
 	bars.add_child(xp_bar)
+	equipment_label = Label.new()
+	equipment_label.custom_minimum_size = Vector2(0.0, 58.0)
+	equipment_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	equipment_label.add_theme_font_size_override("font_size", 15)
+	bars.add_child(equipment_label)
 
 	level_up_banner = Label.new()
 	level_up_banner.text = "LEVEL UP!"
@@ -220,16 +205,12 @@ func _build_gear_panel() -> void:
 	gear_content.add_theme_constant_override("separation", 7)
 	gear_panel.add_child(gear_content)
 
-func _on_sound_pressed() -> void:
-	var manager := get_tree().get_first_node_in_group("sound_manager")
-	if manager != null:
-		sound_button.text = "🔇" if not manager.toggle() else "🔊"
-
 func _toggle_gear_panel() -> void:
 	gear_panel.visible = not gear_panel.visible
 	if gear_panel.visible: _refresh_gear_panel()
 
 func _refresh_gear_panel() -> void:
+	_refresh_equipment_hud()
 	if gear_content == null: return
 	for child in gear_content.get_children(): child.queue_free()
 	var title := Label.new(); title.text = _tr("GEAR / INVENTORY  [I]", "العتاد / الحقيبة  [I]"); title.add_theme_font_size_override("font_size", 22); gear_content.add_child(title)
@@ -251,6 +232,15 @@ func _refresh_gear_panel() -> void:
 func _gear_line(slot: String, item: Dictionary) -> String:
 	if item.is_empty(): return "%s: %s" % [slot, _tr("Empty", "فارغ")]
 	return "%s: %s | %s | Power %s" % [slot, EquipmentData.localized_name(item, is_arabic), EquipmentData.rarity_name(item, is_arabic), item.get("power", 0)]
+
+func _refresh_equipment_hud() -> void:
+	if equipment_label == null or player == null or player.stats == null:
+		return
+	var weapon := player.stats.equipped_weapon
+	var armor := player.stats.equipped_armor
+	var weapon_name := EquipmentData.localized_name(weapon, is_arabic) if not weapon.is_empty() else _tr("None", "لا يوجد")
+	var armor_name := EquipmentData.localized_name(armor, is_arabic) if not armor.is_empty() else _tr("None", "لا يوجد")
+	equipment_label.text = _tr("EQUIPPED\nWeapon: %s\nArmor: %s", "المجهّز حاليًا\nالسلاح: %s\nالدرع: %s") % [weapon_name, armor_name]
 
 func show_chest_prompt(value: bool) -> void:
 	if chest_button == null:
@@ -332,6 +322,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 		return
 	health_bar.max_value = maximum
 	health_bar.value = current
+	hp_label.text = _tr("HEALTH  %.0f / %.0f", "الصحة  %.0f / %.0f") % [current, maximum]
 
 func _on_energy_changed(current: float, maximum: float, energy_name: String) -> void:
 	if energy_bar == null:
@@ -398,14 +389,10 @@ func _input(event: InputEvent) -> void:
 			_on_respawn_pressed()
 			get_viewport().set_input_as_handled()
 
-func _on_language_pressed() -> void:
-	set_language(not is_arabic)
-	language_changed.emit(is_arabic)
-
 func set_language(arabic: bool) -> void:
 	is_arabic = arabic
-	language_button.text = "EN / عربي" if is_arabic else "عربي / EN"
-	hp_label.text = "الصحة" if is_arabic else "HEALTH"
+	_on_health_changed(player.health, player.max_health)
+	_refresh_equipment_hud()
 	path_label.text = player.stats.get_path_name(is_arabic).to_upper()
 	respawn_title.text = "لقد سقطت" if is_arabic else "YOU FELL"
 	respawn_subtitle.text = "رحلتك لم تنتهِ بعد." if is_arabic else "Your journey is not over."
@@ -494,6 +481,7 @@ func _update_path_visibility(visible_value: bool) -> void:
 	health_bar.visible = visible_value
 	energy_bar.visible = visible_value
 	energy_name_label.visible = visible_value
+	equipment_label.visible = visible_value
 	for slot: int in skill_buttons:
 		skill_buttons[slot].visible = visible_value
 
