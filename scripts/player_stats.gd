@@ -126,10 +126,18 @@ func add_test_soul_point() -> void:
 
 func get_quest_definitions() -> Array[Dictionary]:
 	return [
-		{"id": "first_hunt", "title": "First Hunt", "title_ar": "الصيد الأول", "description": "Defeat 3 Void Hunters.", "description_ar": "اهزم 3 من صيادي الفراغ.", "target": 3, "reward_xp": 100, "reward_soul": 1},
-		{"id": "treasure_seeker", "title": "Treasure Seeker", "title_ar": "باحث الكنوز", "description": "Open 2 loot chests.", "description_ar": "افتح صندوقي غنائم.", "target": 2, "reward_xp": 130, "reward_soul": 1},
-		{"id": "boss_slayer", "title": "Boss Slayer", "title_ar": "صائد الزعماء", "description": "Defeat an area boss.", "description_ar": "اهزم زعيم منطقة.", "target": 1, "reward_xp": 250, "reward_soul": 2},
-		{"id": "world_walker", "title": "World Walker", "title_ar": "جوّال العوالم", "description": "Reach Stage 3.", "description_ar": "صل إلى المرحلة الثالثة.", "target": 3, "reward_xp": 300, "reward_soul": 3}
+		{"id": "first_hunt", "title": "First Hunt", "title_ar": "الصيد الأول", "description": "Defeat 3 Void Hunters.", "description_ar": "اهزم 3 من صيادي الفراغ.", "target": 3, "reward_xp": 100, "reward_soul": 1, "path": Path.NONE, "requires": [], "story": false},
+		{"id": "treasure_seeker", "title": "Treasure Seeker", "title_ar": "باحث الكنوز", "description": "Open 2 loot chests.", "description_ar": "افتح صندوقي غنائم.", "target": 2, "reward_xp": 130, "reward_soul": 1, "path": Path.NONE, "requires": [], "story": false},
+		{"id": "boss_slayer", "title": "Boss Slayer", "title_ar": "صائد الزعماء", "description": "Defeat an area boss.", "description_ar": "اهزم زعيم منطقة.", "target": 1, "reward_xp": 250, "reward_soul": 2, "path": Path.NONE, "requires": [], "story": false},
+		{"id": "world_walker", "title": "World Walker", "title_ar": "جوّال العوالم", "description": "Reach Stage 3.", "description_ar": "صل إلى المرحلة الثالثة.", "target": 3, "reward_xp": 300, "reward_soul": 3, "path": Path.NONE, "requires": [], "story": false},
+		{"id": "martial_trial", "title": "The Empty-Handed Trial", "title_ar": "اختبار اليد الخالية", "description": "Defeat 5 enemies through discipline.", "description_ar": "اهزم 5 أعداء بانضباط المقاتل.", "target": 5, "reward_xp": 180, "reward_soul": 1, "path": Path.MARTIAL_ARTS, "requires": ["first_hunt"], "story": true},
+		{"id": "martial_oath", "title": "Oath of the Unbroken", "title_ar": "عهد الذي لا ينكسر", "description": "Use your path skills 3 times.", "description_ar": "استخدم مهارات مسارك 3 مرات.", "target": 3, "reward_xp": 260, "reward_soul": 2, "path": Path.MARTIAL_ARTS, "requires": ["martial_trial"], "story": true},
+		{"id": "cultivation_trial", "title": "Echoes of the Meridian", "title_ar": "أصداء المسار الروحي", "description": "Open 3 ancient loot chests.", "description_ar": "افتح 3 صناديق غنائم قديمة.", "target": 3, "reward_xp": 180, "reward_soul": 1, "path": Path.CULTIVATION, "requires": ["treasure_seeker"], "story": true},
+		{"id": "cultivation_awakening", "title": "The Quiet Awakening", "title_ar": "الصحوة الهادئة", "description": "Use your path skills 3 times.", "description_ar": "استخدم مهارات مسارك 3 مرات.", "target": 3, "reward_xp": 280, "reward_soul": 2, "path": Path.CULTIVATION, "requires": ["cultivation_trial"], "story": true},
+		{"id": "magic_echoes", "title": "The Unwritten Grimoire", "title_ar": "المخطوطة غير المكتوبة", "description": "Defeat an area boss with arcane power.", "description_ar": "اهزم زعيم منطقة بقوة السحر.", "target": 1, "reward_xp": 220, "reward_soul": 1, "path": Path.MAGIC, "requires": ["boss_slayer"], "story": true},
+		{"id": "magic_grimoire", "title": "Voice Beyond the Circle", "title_ar": "صوت ما وراء الدائرة", "description": "Use your path skills 3 times.", "description_ar": "استخدم مهارات مسارك 3 مرات.", "target": 3, "reward_xp": 300, "reward_soul": 2, "path": Path.MAGIC, "requires": ["magic_echoes"], "story": true},
+		{"id": "knight_vigil", "title": "The Knight's Vigil", "title_ar": "حراسة الفارس", "description": "Defeat 5 enemies while protecting the arena.", "description_ar": "اهزم 5 أعداء وأنت تحمي الساحة.", "target": 5, "reward_xp": 180, "reward_soul": 1, "path": Path.KNIGHTHOOD, "requires": ["first_hunt"], "story": true},
+		{"id": "knight_legend", "title": "Banner at the Summit", "title_ar": "راية القمة", "description": "Use your path skills 3 times to raise the banner.", "description_ar": "استخدم مهارات مسارك 3 مرات لرفع الراية.", "target": 3, "reward_xp": 320, "reward_soul": 2, "path": Path.KNIGHTHOOD, "requires": ["knight_vigil"], "story": true}
 	]
 
 func get_quest_definition(quest_id: String) -> Dictionary:
@@ -141,12 +149,24 @@ func get_quest_definition(quest_id: String) -> Dictionary:
 func get_quest_progress(quest_id: String) -> int:
 	return int(quest_progress.get(quest_id, 0))
 
+func is_quest_available(quest_id: String) -> bool:
+	var definition := get_quest_definition(quest_id)
+	if definition.is_empty():
+		return false
+	var quest_path := int(definition.get("path", Path.NONE))
+	if quest_path != int(Path.NONE) and quest_path != int(chosen_path):
+		return false
+	for prerequisite in definition.get("requires", []):
+		if not is_quest_completed(String(prerequisite)):
+			return false
+	return true
+
 func is_quest_completed(quest_id: String) -> bool:
 	return quest_id in completed_quests
 
 func advance_quest(quest_id: String, amount: int = 1) -> void:
 	var definition := get_quest_definition(quest_id)
-	if definition.is_empty() or is_quest_completed(quest_id) or amount <= 0:
+	if definition.is_empty() or is_quest_completed(quest_id) or not is_quest_available(quest_id) or amount <= 0:
 		return
 	var target := int(definition.get("target", 1))
 	var new_value := mini(get_quest_progress(quest_id) + amount, target)

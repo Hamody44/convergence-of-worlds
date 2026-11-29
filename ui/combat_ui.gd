@@ -158,9 +158,14 @@ func _build_hud() -> void:
 
 func _build_stage_label() -> void:
 	stage_label = Label.new()
-	stage_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	stage_label.position = Vector2(0.0, 22.0)
-	stage_label.size = Vector2(1280.0, 42.0)
+	stage_label.set_anchor(SIDE_LEFT, 0.0)
+	stage_label.set_anchor(SIDE_TOP, 0.0)
+	stage_label.set_anchor(SIDE_RIGHT, 1.0)
+	stage_label.set_anchor(SIDE_BOTTOM, 0.0)
+	stage_label.set_offset(SIDE_LEFT, 0.0)
+	stage_label.set_offset(SIDE_TOP, 22.0)
+	stage_label.set_offset(SIDE_RIGHT, 0.0)
+	stage_label.set_offset(SIDE_BOTTOM, 64.0)
 	stage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stage_label.add_theme_color_override("font_color", Color("#bae6fd"))
 	stage_label.add_theme_font_size_override("font_size", 22)
@@ -168,9 +173,14 @@ func _build_stage_label() -> void:
 
 func _build_boss_bar() -> void:
 	boss_panel = PanelContainer.new()
-	boss_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	boss_panel.position = Vector2(280.0, 78.0)
-	boss_panel.size = Vector2(720.0, 92.0)
+	boss_panel.set_anchor(SIDE_LEFT, 0.0)
+	boss_panel.set_anchor(SIDE_TOP, 0.0)
+	boss_panel.set_anchor(SIDE_RIGHT, 0.0)
+	boss_panel.set_anchor(SIDE_BOTTOM, 0.0)
+	boss_panel.set_offset(SIDE_LEFT, 280.0)
+	boss_panel.set_offset(SIDE_TOP, 78.0)
+	boss_panel.set_offset(SIDE_RIGHT, 1000.0)
+	boss_panel.set_offset(SIDE_BOTTOM, 170.0)
 	boss_panel.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.02, 0.05, 0.94), Color("#ef4444")))
 	boss_panel.visible = false
 	ui_root.add_child(boss_panel)

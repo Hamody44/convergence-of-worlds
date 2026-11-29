@@ -81,6 +81,7 @@ func _build_player() -> void:
 	player.stats = STATS_SCRIPT.new()
 	player.stats.load_from_disk()
 	player.stats.path_selected.connect(_on_path_selected)
+	player.stats.skill_changed.connect(_on_skill_changed)
 	player.position = Vector3(0.0, 0.2, 6.0)
 	player.arena_spawn_position = player.position
 	add_child(player)
@@ -215,6 +216,8 @@ func _on_chest_open_requested() -> void:
 
 func _on_enemy_defeated(_enemy: ActionRPGEnemy) -> void:
 	player.stats.advance_quest("first_hunt")
+	player.stats.advance_quest("martial_trial")
+	player.stats.advance_quest("knight_vigil")
 
 func _on_boss_detection_started() -> void:
 	combat_ui.show_boss_bar(_boss_title(), boss.health, boss.maximum_health)
@@ -225,6 +228,7 @@ func _on_boss_health_changed(current: float, maximum: float) -> void:
 
 func _on_boss_defeated() -> void:
 	player.stats.advance_quest("boss_slayer")
+	player.stats.advance_quest("magic_echoes")
 	combat_ui.hide_boss_bar()
 	portal.set_available(true)
 	combat_ui.show_portal_prompt(false)
@@ -255,6 +259,7 @@ func _on_chest_left() -> void:
 func _on_chest_opened(item: Dictionary) -> void:
 	player.stats.add_gear(item)
 	player.stats.advance_quest("treasure_seeker")
+	player.stats.advance_quest("cultivation_trial")
 	combat_ui.show_chest_prompt(false)
 	combat_ui.show_loot_message(item)
 	var manager := get_tree().get_first_node_in_group("sound_manager")
@@ -306,6 +311,18 @@ func _on_language_changed(arabic: bool) -> void:
 
 func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	get_tree().paused = false
+
+func _on_skill_changed(skill_id: String, unlocked: bool) -> void:
+	if not unlocked:
+		return
+	var story_quest := ""
+	match player.stats.chosen_path:
+		PlayerStats.Path.MARTIAL_ARTS: story_quest = "martial_oath"
+		PlayerStats.Path.CULTIVATION: story_quest = "cultivation_awakening"
+		PlayerStats.Path.MAGIC: story_quest = "magic_grimoire"
+		PlayerStats.Path.KNIGHTHOOD: story_quest = "knight_legend"
+	if story_quest != "":
+		player.stats.advance_quest(story_quest)
 
 func _on_touch_movement_changed(value: Vector2) -> void:
 	if is_instance_valid(player): player.touch_move = value

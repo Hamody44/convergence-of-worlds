@@ -14,6 +14,8 @@ var skills_container: VBoxContainer
 var toast_label: Label
 var breakthrough_button: Button
 var reset_button: Button
+var skill_unlock_flash: ColorRect
+var skill_unlock_banner: Label
 var path_title: Label
 var path_subtitle: Label
 var stats_title: Label
@@ -201,6 +203,25 @@ func _build_soul_panel() -> void:
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.add_theme_color_override("font_color", Color("#a7f3d0"))
 	content.add_child(toast_label)
+	skill_unlock_flash = ColorRect.new()
+	skill_unlock_flash.name = "SkillUnlockFlash"
+	skill_unlock_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	skill_unlock_flash.color = Color(0.98, 0.78, 0.2, 0.0)
+	skill_unlock_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_unlock_flash.z_index = 80
+	ui_root.add_child(skill_unlock_flash)
+	skill_unlock_banner = Label.new()
+	skill_unlock_banner.name = "SkillUnlockBanner"
+	skill_unlock_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	skill_unlock_banner.position = Vector2(-280.0, 100.0)
+	skill_unlock_banner.size = Vector2(560.0, 88.0)
+	skill_unlock_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skill_unlock_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	skill_unlock_banner.add_theme_color_override("font_color", ACCENT_COLOR)
+	skill_unlock_banner.add_theme_font_size_override("font_size", 30)
+	skill_unlock_banner.visible = false
+	skill_unlock_banner.z_index = 81
+	ui_root.add_child(skill_unlock_banner)
 
 func _add_stat_row(stat_name: String) -> void:
 	var row := HBoxContainer.new()
@@ -361,7 +382,9 @@ func _on_stat_changed(stat_name: String, new_value: int) -> void:
 func _on_soul_points_changed(_new_value: int) -> void:
 	_refresh_soul_panel()
 
-func _on_skill_changed(_skill_id: String, _unlocked: bool) -> void:
+func _on_skill_changed(skill_id: String, unlocked: bool) -> void:
+	if unlocked:
+		_play_skill_unlock_effect(skill_id)
 	_refresh_soul_panel()
 
 func _on_ascension_changed(_rank: int, _progress: float) -> void:
@@ -426,7 +449,33 @@ func _show_toast(message: String) -> void:
 	timer.timeout.connect(func() -> void:
 		if is_instance_valid(toast_label):
 			toast_label.text = ""
-	)
+		)
+
+func _play_skill_unlock_effect(skill_id: String) -> void:
+	var definition := stats.get_skill_definition(skill_id, is_arabic)
+	var skill_name := String(definition.get("name", skill_id))
+	_show_toast(_tr("Skill unlocked: %s" % skill_name, "تم فتح المهارة: %s" % skill_name))
+	var manager := get_tree().get_first_node_in_group("sound_manager")
+	if manager != null and manager.has_method("play_skill_unlock"):
+		manager.play_skill_unlock()
+	if skill_unlock_flash != null:
+		skill_unlock_flash.color = Color(1.0, 0.78, 0.2, 0.26)
+		var flash_tween := skill_unlock_flash.create_tween()
+		flash_tween.tween_property(skill_unlock_flash, "color:a", 0.0, 0.55)
+	if skill_unlock_banner != null:
+		skill_unlock_banner.text = _tr("SKILL AWAKENED\n%s" % skill_name, "استيقاظ مهارة جديدة\n%s" % skill_name)
+		skill_unlock_banner.visible = true
+		skill_unlock_banner.modulate = Color.WHITE
+		skill_unlock_banner.scale = Vector2(0.72, 0.72)
+		var banner_tween := skill_unlock_banner.create_tween()
+		banner_tween.set_parallel(true)
+		banner_tween.tween_property(skill_unlock_banner, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		banner_tween.tween_property(skill_unlock_banner, "modulate", Color(1.0, 1.0, 1.0, 0.0), 1.2).set_delay(1.0)
+		banner_tween.chain().tween_callback(func() -> void:
+			if is_instance_valid(skill_unlock_banner):
+				skill_unlock_banner.visible = false
+				skill_unlock_banner.modulate = Color.WHITE
+		)
 
 func _make_theme() -> Theme:
 	var theme := Theme.new()

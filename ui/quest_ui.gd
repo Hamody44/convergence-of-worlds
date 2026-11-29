@@ -106,12 +106,20 @@ func _refresh_quests() -> void:
 		child.queue_free()
 	for definition: Dictionary in stats.get_quest_definitions():
 		var quest_id := String(definition.get("id", ""))
+		var quest_path := int(definition.get("path", PlayerStats.Path.NONE))
+		if quest_path != int(PlayerStats.Path.NONE) and quest_path != int(stats.chosen_path):
+			continue
 		var completed := stats.is_quest_completed(quest_id)
+		var available := stats.is_quest_available(quest_id)
 		var target := int(definition.get("target", 1))
 		var progress := mini(stats.get_quest_progress(quest_id), target)
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(0.0, 112.0)
-		card.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.1, 0.18, 0.96), Color("#45658f") if not completed else Color("#22c55e")))
+		var story := bool(definition.get("story", false))
+		var border := Color("#c084fc") if story and available else Color("#45658f")
+		if completed:
+			border = Color("#22c55e")
+		card.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.1, 0.18, 0.96), border))
 		quest_content.add_child(card)
 		var card_margin := MarginContainer.new()
 		card_margin.add_theme_constant_override("margin_left", 16)
@@ -124,11 +132,24 @@ func _refresh_quests() -> void:
 		card_margin.add_child(lines)
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 20)
-		title.text = (String(definition.get("title_ar")) if is_arabic else String(definition.get("title"))) + ("  ✓" if completed else "")
+		var title_text := String(definition.get("title_ar")) if is_arabic else String(definition.get("title"))
+		if story:
+			title_text = ("قصة المسار: " if is_arabic else "PATH STORY: ") + title_text
+		if completed:
+			title_text += "  ✓"
+		elif not available:
+			title_text += "  (مغلقة)" if is_arabic else "  (LOCKED)"
+		title.text = title_text
 		lines.add_child(title)
 		var description := Label.new()
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		description.text = String(definition.get("description_ar")) if is_arabic else String(definition.get("description"))
+		if not available and not completed:
+			var required_names: Array[String] = []
+			for prerequisite in definition.get("requires", []):
+				var required_definition := stats.get_quest_definition(String(prerequisite))
+				required_names.append(String(required_definition.get("title_ar")) if is_arabic else String(required_definition.get("title")))
+			description.text += "\n" + ("تتطلب: %s" % "، ".join(required_names) if is_arabic else "Requires: %s" % ", ".join(required_names))
 		lines.add_child(description)
 		var progress_label := Label.new()
 		var reward := "%s XP + %s Soul" % [definition.get("reward_xp", 0), definition.get("reward_soul", 0)]

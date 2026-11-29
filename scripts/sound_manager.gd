@@ -32,6 +32,11 @@ func play_level_up() -> void:
 	_chime(520.0, 0.22)
 	get_tree().create_timer(0.12).timeout.connect(func() -> void: _chime(780.0, 0.3))
 
+func play_skill_unlock() -> void:
+	_chime(420.0, 0.16)
+	get_tree().create_timer(0.10).timeout.connect(func() -> void: _chime(630.0, 0.18))
+	get_tree().create_timer(0.22).timeout.connect(func() -> void: _chime(920.0, 0.28))
+
 func _tone(start_frequency: float, end_frequency: float, duration: float, waveform: String) -> void:
 	if playback == null or muted: return
 	var samples := maxi(roundi(generator.mix_rate * duration), 1)
