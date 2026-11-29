@@ -17,6 +17,7 @@ const CAMERA_SENSITIVITY: float = 0.012
 const KEYBOARD_CAMERA_TURN_SPEED: float = 2.4
 const BASE_JUMP_VELOCITY: float = 7.0
 const PROJECTILE_SCRIPT := preload("res://scripts/combat_projectile.gd")
+const PLAYER_MODEL_SCENE := preload("res://assets/modles/player.glb")
 
 var touch_move: Vector2 = Vector2.ZERO
 var camera_yaw: float = 0.0
@@ -42,6 +43,7 @@ var arena_spawn_position: Vector3 = Vector3.ZERO
 var is_defeated: bool = false
 
 var visual: MeshInstance3D
+var model_instance: Node3D
 var camera_rig: Node3D
 var spring_arm: SpringArm3D
 var camera: Camera3D
@@ -90,6 +92,17 @@ func _build_player_nodes() -> void:
 	visual.position.y = 0.95
 	visual.material_override = _make_material(Color("#3b82f6"), 0.15)
 	add_child(visual)
+	var model_loaded := _build_player_model()
+	visual.visible = not model_loaded
+	if not model_loaded:
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.34
+		head_mesh.height = 0.68
+		head.mesh = head_mesh
+		head.position = Vector3(0.0, 2.05, 0.0)
+		head.material_override = _make_material(Color("#f2c6a0"), 0.0)
+		add_child(head)
 
 	ascension_aura = MeshInstance3D.new()
 	var aura_mesh := TorusMesh.new()
@@ -99,15 +112,6 @@ func _build_player_nodes() -> void:
 	ascension_aura.position.y = 0.12
 	ascension_aura.material_override = _make_emission_material(Color("#facc15"))
 	add_child(ascension_aura)
-	
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.34
-	head_mesh.height = 0.68
-	head.mesh = head_mesh
-	head.position = Vector3(0.0, 2.05, 0.0)
-	head.material_override = _make_material(Color("#f2c6a0"), 0.0)
-	add_child(head)
 	
 	camera_rig = Node3D.new()
 	camera_rig.name = "CameraRig"
@@ -135,6 +139,18 @@ func _build_player_nodes() -> void:
 	attack_marker.material_override = _make_emission_material(Color("#facc15"))
 	attack_marker.visible = false
 	add_child(attack_marker)
+
+func _build_player_model() -> bool:
+	if PLAYER_MODEL_SCENE == null:
+		return false
+	model_instance = PLAYER_MODEL_SCENE.instantiate() as Node3D
+	if model_instance == null:
+		return false
+	model_instance.name = "PlayerModel"
+	model_instance.position = Vector3(0.0, 0.0, 0.0)
+	model_instance.scale = Vector3.ONE
+	add_child(model_instance)
+	return true
 
 func _build_basic_hitbox() -> void:
 	basic_hitbox = Area3D.new()
@@ -280,6 +296,7 @@ func _execute_skill(skill_id: String) -> void:
 		"iron_body":
 			iron_body_time = 5.0
 			visual.material_override = _make_emission_material(Color("#d1d5db"))
+			_set_model_material(_make_emission_material(Color("#d1d5db")))
 			_spawn_ring_effect(Color("#e5e7eb"), 1.1, 1.0)
 		"soul_palm":
 			_spawn_shockwave(4.0, (25.0 + stats.strength * 4.0) * damage_scale, Color("#fbbf24"))
@@ -383,8 +400,10 @@ func _update_combat_timers(delta: float) -> void:
 	golden_aura_time = maxf(golden_aura_time - delta, 0.0)
 	if golden_aura_time <= 0.0:
 		golden_aura_bonus = 1.0
-	if iron_body_time <= 0.0 and visual != null:
-		visual.material_override = _make_material(Color("#3b82f6"), 0.15)
+		if iron_body_time <= 0.0 and visual != null:
+			visual.material_override = _make_material(Color("#3b82f6"), 0.15)
+		if iron_body_time <= 0.0 and model_instance != null:
+			_set_model_material(null)
 	for skill_id: String in skill_cooldowns.keys():
 		skill_cooldowns[skill_id] = maxf(float(skill_cooldowns[skill_id]) - delta, 0.0)
 	if stats.chosen_path != PlayerStats.Path.NONE:
@@ -628,6 +647,14 @@ func _make_emission_material(color: Color) -> StandardMaterial3D:
 	material.emission = color
 	material.emission_energy_multiplier = 3.0
 	return material
+
+func _set_model_material(material: Material) -> void:
+	if model_instance == null:
+		return
+	for child in model_instance.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance != null:
+			mesh_instance.material_overlay = material
 
 func _gear_stat(stat_name: String) -> int:
 	var total := 0

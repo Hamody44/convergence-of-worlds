@@ -13,12 +13,17 @@ const SETTINGS_UI_SCRIPT := preload("res://ui/settings_ui.gd")
 const QUEST_UI_SCRIPT := preload("res://ui/quest_ui.gd")
 const SOUND_MANAGER_SCRIPT := preload("res://scripts/sound_manager.gd")
 const CHEST_SCENE := preload("res://scenes/loot_chest.tscn")
+const MAIN_MENU_SCRIPT := preload("res://scripts/main_menu.gd")
+const MINIMAP_SCRIPT := preload("res://scripts/minimap.gd")
 
 var player: ActionRPGPlayer
 var progression_ui: ProgressionUI
 var combat_ui: CombatUI
 var settings_ui: SettingsUI
 var quest_ui: QuestUI
+var main_menu: MainMenu
+var minimap: LiveRadar
+var sound_manager: SoundManager
 var boss: AreaBoss
 var portal: StagePortal
 var environment_resource: Environment
@@ -41,6 +46,8 @@ func _ready() -> void:
 	_build_combat_ui()
 	_build_settings_ui()
 	_build_quest_ui()
+	_build_minimap()
+	_build_main_menu()
 	_apply_stage_atmosphere()
 	if player.stats.chosen_path == PlayerStats.Path.NONE:
 		get_tree().paused = true
@@ -87,10 +94,10 @@ func _build_player() -> void:
 	add_child(player)
 
 func _build_sound_manager() -> void:
-	var manager: SoundManager = SOUND_MANAGER_SCRIPT.new()
-	manager.name = "SoundManager"
-	manager.add_to_group("sound_manager")
-	add_child(manager)
+	sound_manager = SOUND_MANAGER_SCRIPT.new()
+	sound_manager.name = "SoundManager"
+	sound_manager.add_to_group("sound_manager")
+	add_child(sound_manager)
 
 func _build_training_dummies() -> void:
 	for data in [["TrainingDummyA", Vector3(-4.0, 0.0, -5.0)], ["TrainingDummyB", Vector3(4.0, 0.0, -5.0)]]:
@@ -181,6 +188,33 @@ func _build_quest_ui() -> void:
 	quest_ui.name = "QuestUI"
 	quest_ui.player = player
 	add_child(quest_ui)
+
+func _build_minimap() -> void:
+	var radar_layer := CanvasLayer.new()
+	radar_layer.name = "RadarLayer"
+	radar_layer.layer = 12
+	radar_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(radar_layer)
+	minimap = MINIMAP_SCRIPT.new()
+	minimap.name = "LiveRadar"
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.position = Vector2(-210.0, 178.0)
+	minimap.size = Vector2(176.0, 176.0)
+	minimap.setup(player, portal)
+	radar_layer.add_child(minimap)
+
+func _build_main_menu() -> void:
+	main_menu = MAIN_MENU_SCRIPT.new()
+	main_menu.name = "MainMenu"
+	main_menu.setup(self, player, sound_manager)
+	add_child(main_menu)
+
+func show_path_selection() -> void:
+	if progression_ui != null:
+		progression_ui.path_panel.visible = true
+		progression_ui.soul_panel.visible = false
+		progression_ui.soul_tree_button.visible = false
+	get_tree().paused = true
 
 func _on_save_game_requested() -> void:
 	var saved := player.stats.save_to_disk()
@@ -335,6 +369,20 @@ func _on_touch_attack_pressed() -> void:
 
 func _on_camera_dragged(delta_pixels: Vector2) -> void:
 	if is_instance_valid(player): player.rotate_camera_by(delta_pixels)
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	if main_menu != null and main_menu.menu_visible:
+		return
+	if progression_ui != null and progression_ui.soul_panel.visible:
+		progression_ui.soul_panel.visible = false
+		return
+	if combat_ui != null and combat_ui.gear_panel.visible:
+		combat_ui.gear_panel.visible = false
+		return
+	if main_menu != null:
+		main_menu.handle_back()
 
 func _make_box(node_name: String, box_position: Vector3, box_size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()

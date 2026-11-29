@@ -37,6 +37,9 @@ func play_skill_unlock() -> void:
 	get_tree().create_timer(0.10).timeout.connect(func() -> void: _chime(630.0, 0.18))
 	get_tree().create_timer(0.22).timeout.connect(func() -> void: _chime(920.0, 0.28))
 
+func play_ui_click() -> void:
+	_tone(520.0, 680.0, 0.07, "sine")
+
 func _tone(start_frequency: float, end_frequency: float, duration: float, waveform: String) -> void:
 	if playback == null or muted: return
 	var samples := maxi(roundi(generator.mix_rate * duration), 1)
