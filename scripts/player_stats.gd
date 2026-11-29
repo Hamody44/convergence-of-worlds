@@ -207,6 +207,9 @@ func unlock_skill(skill_id: String) -> bool:
 	var definition: Dictionary = get_skill_definition(skill_id)
 	if definition.is_empty() or is_skill_unlocked(skill_id):
 		return false
+	for prerequisite in definition.get("requires", []):
+		if not is_skill_unlocked(String(prerequisite)):
+			return false
 	var cost: int = int(definition.get("cost", 1))
 	if soul_points < cost:
 		return false
@@ -219,6 +222,15 @@ func unlock_skill(skill_id: String) -> bool:
 
 func is_skill_unlocked(skill_id: String) -> bool:
 	return bool(unlocked_skills.get(skill_id, false))
+
+func can_unlock_skill(skill_id: String) -> bool:
+	var definition := get_skill_definition(skill_id)
+	if definition.is_empty() or is_skill_unlocked(skill_id) or soul_points < int(definition.get("cost", 1)):
+		return false
+	for prerequisite in definition.get("requires", []):
+		if not is_skill_unlocked(String(prerequisite)):
+			return false
+	return true
 
 func can_breakthrough() -> bool:
 	return chosen_path != Path.NONE and ascension_rank < MAX_ASCENSION_RANK and ascension_progress >= 100.0
@@ -293,13 +305,13 @@ func get_path_metric(arabic: bool = false) -> String:
 func get_skill_definitions(arabic: bool = false) -> Array[Dictionary]:
 	match chosen_path:
 		Path.MARTIAL_ARTS:
-			return ([{"id": "iron_body", "name": "الجسد الحديدي", "description": "يزيد الصمود الجسدي.", "cost": 1}, {"id": "soul_palm", "name": "كف الروح", "description": "يركز قوة الروح في الهجمات.", "cost": 1}, {"id": "will_breaker", "name": "كاسر الإرادة", "description": "يحطم عزيمة العدو.", "cost": 2}] if arabic else [{"id": "iron_body", "name": "Iron Body", "description": "Increase physical resilience.", "cost": 1}, {"id": "soul_palm", "name": "Soul Palm", "description": "Focus Soul power into attacks.", "cost": 1}, {"id": "will_breaker", "name": "Will Breaker", "description": "Break through enemy resolve.", "cost": 2}])
+			return ([{"id": "iron_body", "name": "الجسد الحديدي", "description": "يزيد الصمود الجسدي.", "cost": 1, "tier": 1, "requires": []}, {"id": "soul_palm", "name": "كف الروح", "description": "يركز قوة الروح في الهجمات.", "cost": 1, "tier": 2, "requires": ["iron_body"]}, {"id": "will_breaker", "name": "كاسر الإرادة", "description": "يحطم عزيمة العدو.", "cost": 2, "tier": 3, "requires": ["soul_palm"]}] if arabic else [{"id": "iron_body", "name": "Iron Body", "description": "Increase physical resilience.", "cost": 1, "tier": 1, "requires": []}, {"id": "soul_palm", "name": "Soul Palm", "description": "Focus Soul power into attacks.", "cost": 1, "tier": 2, "requires": ["iron_body"]}, {"id": "will_breaker", "name": "Will Breaker", "description": "Break through enemy resolve.", "cost": 2, "tier": 3, "requires": ["soul_palm"]}])
 		Path.CULTIVATION:
-			return ([{"id": "qi_gathering", "name": "جمع الـ Qi", "description": "اجمع الـ Qi الداخلي بكفاءة أكبر.", "cost": 1}, {"id": "spirit_step", "name": "خطوة الروح", "description": "تحرك بخفة روحية أكبر.", "cost": 1}, {"id": "immortal_sword_qi", "name": "Qi السيف الخالد", "description": "شكّل الـ Qi في قوة سيف.", "cost": 2}] if arabic else [{"id": "qi_gathering", "name": "Qi Gathering", "description": "Gather inner Qi more efficiently.", "cost": 1}, {"id": "spirit_step", "name": "Spirit Step", "description": "Move with a lighter spirit.", "cost": 1}, {"id": "immortal_sword_qi", "name": "Immortal Sword Qi", "description": "Shape Qi into sword power.", "cost": 2}])
+			return ([{"id": "qi_gathering", "name": "جمع الـ Qi", "description": "اجمع الـ Qi الداخلي بكفاءة أكبر.", "cost": 1, "tier": 1, "requires": []}, {"id": "spirit_step", "name": "خطوة الروح", "description": "تحرك بخفة روحية أكبر.", "cost": 1, "tier": 2, "requires": ["qi_gathering"]}, {"id": "immortal_sword_qi", "name": "Qi السيف الخالد", "description": "شكّل الـ Qi في قوة سيف.", "cost": 2, "tier": 3, "requires": ["spirit_step"]}] if arabic else [{"id": "qi_gathering", "name": "Qi Gathering", "description": "Gather inner Qi more efficiently.", "cost": 1, "tier": 1, "requires": []}, {"id": "spirit_step", "name": "Spirit Step", "description": "Move with a lighter spirit.", "cost": 1, "tier": 2, "requires": ["qi_gathering"]}, {"id": "immortal_sword_qi", "name": "Immortal Sword Qi", "description": "Shape Qi into sword power.", "cost": 2, "tier": 3, "requires": ["spirit_step"]}])
 		Path.MAGIC:
-			return ([{"id": "mana_bolt", "name": "قذيفة Mana", "description": "أطلق قذيفة Mana مركزة.", "cost": 1}, {"id": "second_circle", "name": "الدائرة الثانية", "description": "افتح دائرة سحرية ثانية.", "cost": 1}, {"id": "arcane_shield", "name": "الدرع الغامض", "description": "كوّن حاجزًا سحريًا واقيًا.", "cost": 2}] if arabic else [{"id": "mana_bolt", "name": "Mana Bolt", "description": "Release a focused Mana projectile.", "cost": 1}, {"id": "second_circle", "name": "Second Circle", "description": "Unlock a second Magic Circle.", "cost": 1}, {"id": "arcane_shield", "name": "Arcane Shield", "description": "Form a protective arcane barrier.", "cost": 2}])
+			return ([{"id": "mana_bolt", "name": "قذيفة Mana", "description": "أطلق قذيفة Mana مركزة.", "cost": 1, "tier": 1, "requires": []}, {"id": "second_circle", "name": "الدائرة الثانية", "description": "افتح دائرة سحرية ثانية.", "cost": 1, "tier": 2, "requires": ["mana_bolt"]}, {"id": "arcane_shield", "name": "الدرع الغامض", "description": "كوّن حاجزًا سحريًا واقيًا.", "cost": 2, "tier": 3, "requires": ["second_circle"]}] if arabic else [{"id": "mana_bolt", "name": "Mana Bolt", "description": "Release a focused Mana projectile.", "cost": 1, "tier": 1, "requires": []}, {"id": "second_circle", "name": "Second Circle", "description": "Unlock a second Magic Circle.", "cost": 1, "tier": 2, "requires": ["mana_bolt"]}, {"id": "arcane_shield", "name": "Arcane Shield", "description": "Form a protective arcane barrier.", "cost": 2, "tier": 3, "requires": ["second_circle"]}])
 		Path.KNIGHTHOOD:
-			return ([{"id": "aura_slash", "name": "ضربة الـ Aura", "description": "مدد الضربة بطاقة الـ Aura.", "cost": 1}, {"id": "knight_dash", "name": "اندفاعة الفارس", "description": "اندفع بقوة وانضباط.", "cost": 1}, {"id": "golden_aura", "name": "الـ Aura الذهبية", "description": "أيقظ Aura ذهبية دفاعية.", "cost": 2}] if arabic else [{"id": "aura_slash", "name": "Aura Slash", "description": "Extend a strike with Aura.", "cost": 1}, {"id": "knight_dash", "name": "Knight Dash", "description": "Dash with disciplined force.", "cost": 1}, {"id": "golden_aura", "name": "Golden Aura", "description": "Awaken a golden defensive Aura.", "cost": 2}])
+			return ([{"id": "aura_slash", "name": "ضربة الـ Aura", "description": "مدد الضربة بطاقة الـ Aura.", "cost": 1, "tier": 1, "requires": []}, {"id": "knight_dash", "name": "اندفاعة الفارس", "description": "اندفع بقوة وانضباط.", "cost": 1, "tier": 2, "requires": ["aura_slash"]}, {"id": "golden_aura", "name": "الـ Aura الذهبية", "description": "أيقظ Aura ذهبية دفاعية.", "cost": 2, "tier": 3, "requires": ["knight_dash"]}] if arabic else [{"id": "aura_slash", "name": "Aura Slash", "description": "Extend a strike with Aura.", "cost": 1, "tier": 1, "requires": []}, {"id": "knight_dash", "name": "Knight Dash", "description": "Dash with disciplined force.", "cost": 1, "tier": 2, "requires": ["aura_slash"]}, {"id": "golden_aura", "name": "Golden Aura", "description": "Awaken a golden defensive Aura.", "cost": 2, "tier": 3, "requires": ["knight_dash"]}])
 	return []
 
 func get_skill_definition(skill_id: String, arabic: bool = false) -> Dictionary:

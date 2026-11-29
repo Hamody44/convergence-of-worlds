@@ -315,21 +315,42 @@ func _refresh_soul_panel() -> void:
 	for child: Node in skills_container.get_children():
 		child.queue_free()
 	skill_buttons.clear()
+	var skill_index := 0
 	for definition: Dictionary in stats.get_skill_definitions(is_arabic):
 		var skill_id: String = String(definition.get("id", ""))
 		var unlocked := stats.is_skill_unlocked(skill_id)
+		if skill_index > 0:
+			var connector := Label.new()
+			connector.text = "        ↓        "
+			connector.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			connector.add_theme_color_override("font_color", ACCENT_COLOR)
+			connector.add_theme_font_size_override("font_size", 22)
+			skills_container.add_child(connector)
 		var button := Button.new()
 		var state := _tr("UNLOCKED", "مفتوحة") if unlocked else _tr("LOCKED", "مغلقة")
 		var cost: int = int(definition.get("cost", 1))
-		button.text = "%s | %s | %s: %d\n%s" % [String(definition.get("name", "Skill")), state, _tr("Cost", "التكلفة"), cost, String(definition.get("description", ""))]
-		button.custom_minimum_size = Vector2(0.0, 72.0)
+		var tier: int = int(definition.get("tier", skill_index + 1))
+		var requirement_text := ""
+		var requirements: Array = definition.get("requires", [])
+		if not unlocked and not requirements.is_empty():
+			var requirement_names: Array[String] = []
+			for requirement in requirements:
+				var required_definition := stats.get_skill_definition(String(requirement), is_arabic)
+				requirement_names.append(String(required_definition.get("name", requirement)))
+			requirement_text = _tr("Requires: %s" % ", ".join(requirement_names), "تتطلب: %s" % "، ".join(requirement_names))
+		var availability := _tr("Available", "متاحة") if stats.can_unlock_skill(skill_id) else requirement_text
+		if availability.is_empty() and not unlocked:
+			availability = _tr("Need more Soul Points", "تحتاج Soul Points أكثر")
+		button.text = "%s  |  %s %d  |  %s: %d\n%s\n%s" % [String(definition.get("name", "Skill")), _tr("TIER", "الطبقة"), tier, state if unlocked else availability, cost, String(definition.get("description", "")), _tr("Click to unlock", "اضغط للفتح") if not unlocked else _tr("Ready", "مفعلة")]
+		button.custom_minimum_size = Vector2(0.0, 92.0)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 16)
 		button.focus_mode = Control.FOCUS_NONE
-		button.disabled = unlocked
+		button.disabled = unlocked or not stats.can_unlock_skill(skill_id)
 		button.pressed.connect(func() -> void: _unlock_skill(skill_id))
 		skills_container.add_child(button)
 		skill_buttons[skill_id] = button
+		skill_index += 1
 	_refresh_localized_text()
 
 func _on_stat_changed(stat_name: String, new_value: int) -> void:
