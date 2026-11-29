@@ -16,7 +16,9 @@ const CHEST_SCENE := preload("res://scenes/loot_chest.tscn")
 const MAIN_MENU_SCRIPT := preload("res://scripts/main_menu.gd")
 const MINIMAP_SCRIPT := preload("res://scripts/minimap.gd")
 
+
 var player: ActionRPGPlayer
+var touch_ui: TouchUI
 var progression_ui: ProgressionUI
 var combat_ui: CombatUI
 var settings_ui: SettingsUI
@@ -153,7 +155,7 @@ func _build_chests() -> void:
 		chest.opened.connect(_on_chest_opened)
 
 func _build_touch_ui() -> void:
-	var touch_ui: TouchUI = TOUCH_UI_SCRIPT.new()
+	touch_ui = TOUCH_UI_SCRIPT.new()
 	touch_ui.name = "TouchUI"
 	add_child(touch_ui)
 	touch_ui.movement_changed.connect(_on_touch_movement_changed)
@@ -212,6 +214,8 @@ func _build_main_menu() -> void:
 func show_path_selection() -> void:
 	if main_menu != null:
 		main_menu.visible = false
+	if touch_ui != null:
+		touch_ui.visible = false
 	if progression_ui != null:
 		progression_ui.path_panel.visible = true
 		progression_ui.soul_panel.visible = false
@@ -347,6 +351,8 @@ func _on_language_changed(arabic: bool) -> void:
 
 func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	get_tree().paused = false
+	if touch_ui != null:
+		touch_ui.visible = true
 	if main_menu != null and not main_menu.menu_visible:
 		main_menu.visible = true
 

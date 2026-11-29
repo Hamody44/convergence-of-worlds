@@ -67,7 +67,7 @@ func _build_hud() -> void:
 	ui_root = Control.new()
 	ui_root.name = "CombatHUDRoot"
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.process_mode = Node.PROCESS_MODE_ALWAYS
 	ui_root.theme = _make_theme()
 	add_child(ui_root)

@@ -17,7 +17,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.name = "TouchRoot"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	
 	var hint := Label.new()

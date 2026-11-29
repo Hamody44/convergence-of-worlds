@@ -48,7 +48,7 @@ func _ready() -> void:
 	ui_root = Control.new()
 	ui_root.name = "ProgressionUIRoot"
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.process_mode = Node.PROCESS_MODE_ALWAYS
 	ui_root.theme = _make_theme()
 	add_child(ui_root)
@@ -253,6 +253,26 @@ func _on_path_card_input(event: InputEvent, path_value: PlayerStats.Path) -> voi
 	if event is InputEventScreenTouch and event.pressed:
 		_select_path(path_value)
 		get_viewport().set_input_as_handled()
+
+func _input(event: InputEvent) -> void:
+	if not path_panel.visible or stats.chosen_path != PlayerStats.Path.NONE:
+		return
+	var input_position := Vector2.ZERO
+	var is_pressed := false
+	if event is InputEventScreenTouch:
+		input_position = event.position
+		is_pressed = event.pressed
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		input_position = event.position
+		is_pressed = event.pressed
+	if not is_pressed:
+		return
+	for path_value in path_cards:
+		var card: Button = path_cards[path_value]
+		if card.is_visible_in_tree() and card.get_global_rect().has_point(input_position):
+			_select_path(path_value)
+			get_viewport().set_input_as_handled()
+			return
 
 func _select_path(path_value: PlayerStats.Path) -> void:
 	if stats.choose_path(path_value):
