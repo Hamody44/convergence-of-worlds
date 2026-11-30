@@ -60,7 +60,7 @@ func _build_ui() -> void:
 	root = Control.new()
 	root.name = "MainMenuRoot"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_theme()
 	add_child(root)
 	menu_shade = ColorRect.new()
