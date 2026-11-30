@@ -6,6 +6,9 @@ var stats: PlayerStats
 var ui_root: Control
 var quests_button: Button
 var quests_panel: PanelContainer
+var side_panel: PanelContainer
+var side_content: VBoxContainer
+var side_title_label: Label
 var quest_content: VBoxContainer
 var title_label: Label
 var close_button: Button
@@ -27,8 +30,10 @@ func _ready() -> void:
 	ui_root.theme = _make_theme()
 	add_child(ui_root)
 	_build_button()
+	_build_side_panel()
 	_build_panel()
 	_refresh_text()
+	_refresh_side_quests()
 
 func _build_button() -> void:
 	quests_button = Button.new()
@@ -41,6 +46,40 @@ func _build_button() -> void:
 	quests_button.focus_mode = Control.FOCUS_NONE
 	quests_button.pressed.connect(_toggle_panel)
 	ui_root.add_child(quests_button)
+
+func _build_side_panel() -> void:
+	side_panel = PanelContainer.new()
+	side_panel.name = "ActiveQuestsSidebar"
+	side_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	side_panel.position = Vector2(24.0, 96.0)
+	side_panel.size = Vector2(310.0, 470.0)
+	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_panel.add_theme_stylebox_override("panel", _make_style(Color(0.02, 0.045, 0.10, 0.90), Color("#45658f")))
+	ui_root.add_child(side_panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	side_panel.add_child(margin)
+	var wrapper := VBoxContainer.new()
+	wrapper.add_theme_constant_override("separation", 8)
+	margin.add_child(wrapper)
+	side_title_label = Label.new()
+	side_title_label.add_theme_color_override("font_color", Color("#fde68a"))
+	side_title_label.add_theme_font_size_override("font_size", 20)
+	wrapper.add_child(side_title_label)
+	var separator := HSeparator.new()
+	wrapper.add_child(separator)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrapper.add_child(scroll)
+	side_content = VBoxContainer.new()
+	side_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_content.add_theme_constant_override("separation", 8)
+	side_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(side_content)
 
 func _build_panel() -> void:
 	quests_panel = PanelContainer.new()
@@ -88,6 +127,7 @@ func _build_panel() -> void:
 
 func _toggle_panel() -> void:
 	quests_panel.visible = not quests_panel.visible
+	side_panel.visible = not quests_panel.visible
 	if quests_panel.visible:
 		paused_before_open = get_tree().paused
 		_set_touch_ui_visible(false)
@@ -99,6 +139,7 @@ func _toggle_panel() -> void:
 
 func _close_panel() -> void:
 	quests_panel.visible = false
+	side_panel.visible = true
 	_set_touch_ui_visible(true)
 	get_tree().paused = paused_before_open
 
@@ -106,6 +147,46 @@ func _set_touch_ui_visible(value: bool) -> void:
 	var controller := get_parent()
 	if controller != null and controller.has_method("set_touch_ui_visible"):
 		controller.set_touch_ui_visible(value)
+
+func _refresh_side_quests() -> void:
+	if side_content == null or stats == null:
+		return
+	for child in side_content.get_children():
+		child.queue_free()
+	var visible_count := 0
+	for definition: Dictionary in stats.get_quest_definitions():
+		var quest_id := String(definition.get("id", ""))
+		var quest_path := int(definition.get("path", PlayerStats.Path.NONE))
+		if quest_path != int(PlayerStats.Path.NONE) and quest_path != int(stats.chosen_path):
+			continue
+		if stats.is_quest_completed(quest_id):
+			continue
+		var target := int(definition.get("target", 1))
+		var progress := mini(stats.get_quest_progress(quest_id), target)
+		var available := stats.is_quest_available(quest_id)
+		var title_text := String(definition.get("title_ar")) if is_arabic else String(definition.get("title"))
+		var reward_xp := int(definition.get("reward_xp", 0))
+		var reward_soul := int(definition.get("reward_soul", 0))
+		var quest_label := Label.new()
+		quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		quest_label.custom_minimum_size = Vector2(0.0, 58.0)
+		quest_label.add_theme_font_size_override("font_size", 14)
+		var state := "" if available else ("مغلقة" if is_arabic else "LOCKED")
+		var reward := "XP %d + Soul %d" % [reward_xp, reward_soul]
+		if is_arabic:
+			quest_label.text = "%s%s\nالتقدم: %d / %d  |  الجائزة: %s" % [title_text, ("  — " + state) if not state.is_empty() else "", progress, target, reward]
+		else:
+			quest_label.text = "%s%s\nProgress: %d / %d  |  Reward: %s" % [title_text, ("  — " + state) if not state.is_empty() else "", progress, target, reward]
+		quest_label.add_theme_color_override("font_color", Color("#e2e8f0") if available else Color("#94a3b8"))
+		quest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side_content.add_child(quest_label)
+		visible_count += 1
+	if visible_count == 0:
+		var empty_label := Label.new()
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_label.text = "لا توجد مهام غير مكتملة" if is_arabic else "No incomplete quests"
+		empty_label.add_theme_color_override("font_color", Color("#a7f3d0"))
+		side_content.add_child(empty_label)
 
 func _refresh_quests() -> void:
 	if quest_content == null:
@@ -169,6 +250,7 @@ func _refresh_quests() -> void:
 		lines.add_child(progress_label)
 
 func _on_quest_updated(_quest_id: String) -> void:
+	_refresh_side_quests()
 	if quests_panel.visible:
 		_refresh_quests()
 
@@ -176,17 +258,20 @@ func _on_quest_completed(quest_id: String) -> void:
 	var definition := stats.get_quest_definition(quest_id)
 	var title := String(definition.get("title_ar")) if is_arabic else String(definition.get("title"))
 	toast_label.text = ("اكتملت المهمة: %s" % title) if is_arabic else ("Quest complete: %s" % title)
+	_refresh_side_quests()
 	_refresh_quests()
 
 func set_language(arabic: bool) -> void:
 	is_arabic = arabic
 	_refresh_text()
+	_refresh_side_quests()
 	_refresh_quests()
 
 func _refresh_text() -> void:
 	if quests_button == null:
 		return
 	quests_button.text = "المهام" if is_arabic else "QUESTS"
+	side_title_label.text = "المهام الحالية" if is_arabic else "ACTIVE QUESTS"
 	title_label.text = "المهام" if is_arabic else "QUESTS"
 	close_button.text = "إغلاق" if is_arabic else "CLOSE"
 
