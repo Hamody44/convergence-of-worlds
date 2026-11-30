@@ -267,7 +267,7 @@ func _resolve_basic_hit(damage: float) -> void:
 func use_skill(slot: int) -> void:
 	if is_defeated or stats.chosen_path == PlayerStats.Path.NONE or slot < 1 or slot > 3:
 		return
-	var definitions := stats.get_skill_definitions()
+	var definitions: Array = stats.get_skill_definitions()
 	if definitions.size() < slot:
 		return
 	var definition: Dictionary = definitions[slot - 1]
