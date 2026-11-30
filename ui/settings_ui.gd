@@ -43,6 +43,7 @@ func _build_settings_button() -> void:
 	settings_button.position = Vector2(-390.0, 24.0)
 	settings_button.size = Vector2(145.0, 64.0)
 	settings_button.custom_minimum_size = Vector2(145.0, 64.0)
+	settings_button.visible = false
 	settings_button.add_theme_font_size_override("font_size", 19)
 	settings_button.focus_mode = Control.FOCUS_NONE
 	settings_button.pressed.connect(_toggle_settings)

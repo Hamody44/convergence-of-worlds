@@ -19,6 +19,12 @@ var sound_button: Button
 var pause_button: Button
 var resume_button: Button
 var save_menu_button: Button
+var exit_button: Button
+var pause_controls_label: Label
+var sound_volume_label: Label
+var music_volume_label: Label
+var sound_volume_slider: HSlider
+var music_volume_slider: HSlider
 var confirm_new_journey: bool = false
 var is_arabic: bool = false
 var preview_camera: Camera3D
@@ -45,6 +51,11 @@ func _process(delta: float) -> void:
 		preview_rig.rotation.y = preview_time
 		preview_camera.position = Vector3(sin(preview_time) * 15.0, 7.5, cos(preview_time) * 15.0)
 		preview_camera.look_at(Vector3(0.0, 1.0, -2.0), Vector3.UP)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		handle_back()
+		get_viewport().set_input_as_handled()
 
 func _build_preview_camera() -> void:
 	preview_rig = Node3D.new()
@@ -125,17 +136,17 @@ func _build_pause_overlay() -> void:
 	pause_button.focus_mode = Control.FOCUS_NONE
 	pause_button.pressed.connect(open_pause_menu)
 	root.add_child(pause_button)
-	pause_panel = _make_panel(Vector2(-330.0, -220.0), Vector2(660.0, 440.0))
+	pause_panel = _make_panel(Vector2(-390.0, -305.0), Vector2(780.0, 610.0))
 	pause_panel.visible = false
 	root.add_child(pause_panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 34)
 	margin.add_theme_constant_override("margin_right", 34)
-	margin.add_theme_constant_override("margin_top", 30)
-	margin.add_theme_constant_override("margin_bottom", 30)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
 	pause_panel.add_child(margin)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 18)
+	content.add_theme_constant_override("separation", 8)
 	margin.add_child(content)
 	var title := Label.new()
 	title.name = "PauseTitle"
@@ -143,10 +154,38 @@ func _build_pause_overlay() -> void:
 	title.add_theme_color_override("font_color", Color("#fde68a"))
 	title.add_theme_font_size_override("font_size", 30)
 	content.add_child(title)
+	pause_controls_label = Label.new()
+	pause_controls_label.name = "PauseControls"
+	pause_controls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pause_controls_label.custom_minimum_size = Vector2(0.0, 150.0)
+	pause_controls_label.add_theme_font_size_override("font_size", 16)
+	content.add_child(pause_controls_label)
+	sound_volume_label = Label.new()
+	content.add_child(sound_volume_label)
+	sound_volume_slider = HSlider.new()
+	sound_volume_slider.min_value = 0.0
+	sound_volume_slider.max_value = 1.0
+	sound_volume_slider.step = 0.05
+	sound_volume_slider.value = 0.8
+	sound_volume_slider.custom_minimum_size = Vector2(0.0, 28.0)
+	sound_volume_slider.value_changed.connect(_on_sound_volume_changed)
+	content.add_child(sound_volume_slider)
+	music_volume_label = Label.new()
+	content.add_child(music_volume_label)
+	music_volume_slider = HSlider.new()
+	music_volume_slider.min_value = 0.0
+	music_volume_slider.max_value = 1.0
+	music_volume_slider.step = 0.05
+	music_volume_slider.value = 0.8
+	music_volume_slider.custom_minimum_size = Vector2(0.0, 28.0)
+	music_volume_slider.value_changed.connect(_on_music_volume_changed)
+	content.add_child(music_volume_slider)
 	resume_button = _make_button(content, "", 64)
 	resume_button.pressed.connect(close_pause_menu)
 	save_menu_button = _make_button(content, "", 64)
-	save_menu_button.pressed.connect(_save_and_show_menu)
+	save_menu_button.pressed.connect(_save_from_pause)
+	exit_button = _make_button(content, "", 64)
+	exit_button.pressed.connect(_exit_game)
 
 func _make_panel(panel_position: Vector2, panel_size: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -202,6 +241,7 @@ func open_pause_menu() -> void:
 	pause_panel.visible = true
 	menu_shade.visible = true
 	get_tree().paused = true
+	_refresh_pause_audio_values()
 	_play_click()
 
 func close_pause_menu() -> void:
@@ -252,6 +292,31 @@ func _save_and_show_menu() -> void:
 	pause_panel.visible = false
 	show_main_menu()
 
+func _save_from_pause() -> void:
+	_play_click()
+	if stats != null:
+		stats.save_to_disk()
+
+func _exit_game() -> void:
+	_play_click()
+	get_tree().quit()
+
+func _on_sound_volume_changed(value: float) -> void:
+	if sound_manager != null and sound_manager.has_method("set_sound_volume"):
+		sound_manager.set_sound_volume(value)
+
+func _on_music_volume_changed(value: float) -> void:
+	if sound_manager != null and sound_manager.has_method("set_music_volume"):
+		sound_manager.set_music_volume(value)
+
+func _refresh_pause_audio_values() -> void:
+	if sound_manager == null:
+		return
+	if sound_volume_slider != null:
+		sound_volume_slider.set_value_no_signal(sound_manager.sound_volume)
+	if music_volume_slider != null:
+		music_volume_slider.set_value_no_signal(sound_manager.music_volume)
+
 func _toggle_language() -> void:
 	is_arabic = not is_arabic
 	_play_click()
@@ -292,7 +357,15 @@ func _refresh_text() -> void:
 	if pause_title is Label:
 		pause_title.text = _tr("PAUSED", "متوقف مؤقتًا")
 	resume_button.text = _tr("RESUME", "استكمال")
-	save_menu_button.text = _tr("SAVE & MAIN MENU", "حفظ والقائمة الرئيسية")
+	save_menu_button.text = _tr("SAVE GAME", "حفظ اللعبة")
+	exit_button.text = _tr("EXIT GAME", "الخروج من اللعبة")
+	if pause_controls_label != null:
+		pause_controls_label.text = _tr("HOW TO PLAY\nW / A / S / D or Arrow Keys: Move\nSpace: Jump   |   J / Left Mouse Button: Attack\n1 / 2 / 3: Skills   |   K: Soul Tree   |   I: Gear\nF / E: Chest or Portal   |   Esc: Pause / Resume", "كيفية اللعب\nW / A / S / D أو الأسهم: الحركة\nSpace: القفز   |   J أو زر الفأرة الأيسر: الهجوم\n1 / 2 / 3: المهارات   |   K: شجرة الروح   |   I: العتاد\nF / E: الصندوق أو البوابة   |   Esc: إيقاف / استئناف")
+	if sound_volume_label != null:
+		sound_volume_label.text = _tr("Sound volume", "مستوى المؤثرات الصوتية")
+	if music_volume_label != null:
+		music_volume_label.text = _tr("Music volume", "مستوى الموسيقى")
+	_refresh_pause_audio_values()
 	_refresh_summary()
 
 func _play_click() -> void:

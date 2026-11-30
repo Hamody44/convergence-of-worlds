@@ -2,6 +2,8 @@ class_name SoundManager
 extends Node
 
 var muted := false
+var sound_volume: float = 0.8
+var music_volume: float = 0.8
 var player: AudioStreamPlayer
 var generator: AudioStreamGenerator
 var playback: AudioStreamGeneratorPlayback
@@ -13,15 +15,29 @@ func _ready() -> void:
 	generator.mix_rate = 44100.0
 	generator.buffer_length = 0.35
 	player.stream = generator
-	player.volume_db = -8.0
+	_apply_volume()
 	add_child(player)
 	player.play()
 	playback = player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 func toggle() -> bool:
 	muted = not muted
-	player.volume_db = -80.0 if muted else -8.0
+	_apply_volume()
 	return not muted
+
+func set_sound_volume(value: float) -> void:
+	sound_volume = clampf(value, 0.0, 1.0)
+	_apply_volume()
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	_apply_volume()
+
+func _apply_volume() -> void:
+	if player == null:
+		return
+	var combined_volume := sound_volume * music_volume
+	player.volume_db = -80.0 if muted or combined_volume <= 0.001 else linear_to_db(combined_volume)
 
 func play_slash() -> void: _tone(720.0, 320.0, 0.16, "saw")
 func play_skill(path_type: int) -> void: _chime(240.0 + float(path_type) * 90.0, 0.28)
