@@ -6,6 +6,7 @@ var stats: PlayerStats
 var ui_root: Control
 var quests_button: Button
 var quests_panel: PanelContainer
+var side_toggle_button: Button
 var side_panel: PanelContainer
 var side_content: VBoxContainer
 var side_title_label: Label
@@ -15,9 +16,10 @@ var close_button: Button
 var toast_label: Label
 var is_arabic: bool = false
 var paused_before_open: bool = false
+var side_visible: bool = true
 
 func _ready() -> void:
-	layer = 25
+	layer = 35
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	stats = player.stats
 	stats.quest_updated.connect(_on_quest_updated)
@@ -48,11 +50,21 @@ func _build_button() -> void:
 	ui_root.add_child(quests_button)
 
 func _build_side_panel() -> void:
+	side_toggle_button = Button.new()
+	side_toggle_button.name = "ActiveQuestsToggleButton"
+	side_toggle_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	side_toggle_button.position = Vector2(24.0, 96.0)
+	side_toggle_button.size = Vector2(190.0, 46.0)
+	side_toggle_button.custom_minimum_size = Vector2(190.0, 46.0)
+	side_toggle_button.add_theme_font_size_override("font_size", 16)
+	side_toggle_button.focus_mode = Control.FOCUS_NONE
+	side_toggle_button.pressed.connect(_toggle_side_panel)
+	ui_root.add_child(side_toggle_button)
 	side_panel = PanelContainer.new()
 	side_panel.name = "ActiveQuestsSidebar"
 	side_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	side_panel.position = Vector2(24.0, 96.0)
-	side_panel.size = Vector2(310.0, 470.0)
+	side_panel.position = Vector2(24.0, 150.0)
+	side_panel.size = Vector2(310.0, 416.0)
 	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_panel.add_theme_stylebox_override("panel", _make_style(Color(0.02, 0.045, 0.10, 0.90), Color("#45658f")))
 	ui_root.add_child(side_panel)
@@ -80,6 +92,11 @@ func _build_side_panel() -> void:
 	side_content.add_theme_constant_override("separation", 8)
 	side_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(side_content)
+
+func _toggle_side_panel() -> void:
+	side_visible = not side_visible
+	side_panel.visible = side_visible and not quests_panel.visible
+	_refresh_text()
 
 func _build_panel() -> void:
 	quests_panel = PanelContainer.new()
@@ -127,7 +144,8 @@ func _build_panel() -> void:
 
 func _toggle_panel() -> void:
 	quests_panel.visible = not quests_panel.visible
-	side_panel.visible = not quests_panel.visible
+	side_panel.visible = side_visible and not quests_panel.visible
+	side_toggle_button.visible = not quests_panel.visible
 	if quests_panel.visible:
 		paused_before_open = get_tree().paused
 		_set_touch_ui_visible(false)
@@ -139,7 +157,8 @@ func _toggle_panel() -> void:
 
 func _close_panel() -> void:
 	quests_panel.visible = false
-	side_panel.visible = true
+	side_panel.visible = side_visible
+	side_toggle_button.visible = true
 	_set_touch_ui_visible(true)
 	get_tree().paused = paused_before_open
 
@@ -272,6 +291,7 @@ func _refresh_text() -> void:
 		return
 	quests_button.text = "المهام" if is_arabic else "QUESTS"
 	side_title_label.text = "المهام الحالية" if is_arabic else "ACTIVE QUESTS"
+	side_toggle_button.text = ("إخفاء المهام" if is_arabic else "HIDE QUESTS") if side_visible else ("إظهار المهام" if is_arabic else "SHOW QUESTS")
 	title_label.text = "المهام" if is_arabic else "QUESTS"
 	close_button.text = "إغلاق" if is_arabic else "CLOSE"
 
