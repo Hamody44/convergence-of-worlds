@@ -1,11 +1,24 @@
 import { CONFIG } from './config'
 
-/**
- * Pure run rules: score, combo, lives, clock, win/lose. No three.js, no Rapier, no DOM — the
- * scene reports events and reads the resulting state, and unit tests cover every rule here.
- */
 export type RunPhase = 'playing' | 'won' | 'lost'
 export type LoseReason = 'time' | 'lives'
+export type PathId = 'martial' | 'cultivation' | 'magic' | 'knighthood'
+
+export type PathDefinition = {
+  id: PathId
+  title: string
+  subtitle: string
+  energy: string
+  color: string
+  skills: readonly [string, string, string]
+}
+
+export const PATHS: Record<PathId, PathDefinition> = {
+  martial: { id: 'martial', title: 'Martial Arts', subtitle: 'قبضات صلبة وضربات قريبة', energy: 'Will Energy', color: '#f59e0b', skills: ['Iron Body', 'Soul Palm', 'Will Breaker'] },
+  cultivation: { id: 'cultivation', title: 'Cultivation', subtitle: 'تدفق تشي واندفاع خاطف', energy: 'Inner Qi', color: '#22d3ee', skills: ['Qi Gathering', 'Spirit Step', 'Immortal Sword Qi'] },
+  magic: { id: 'magic', title: 'Magic', subtitle: 'مقذوفات وحواجز أركانية', energy: 'Mana', color: '#a78bfa', skills: ['Mana Bolt', 'Second Circle', 'Arcane Shield'] },
+  knighthood: { id: 'knighthood', title: 'Knighthood', subtitle: 'هجمة فارس وهالة ذهبية', energy: 'Aura', color: '#facc15', skills: ['Aura Slash', 'Knight Dash', 'Golden Aura'] },
+}
 
 export type RunState = {
   unranked: boolean
@@ -20,9 +33,25 @@ export type RunState = {
   combo: number
   comboTimer: number
   invulnerable: number
-  /** End-of-run bonuses (already included in `score`), kept separate for the results screen. */
   timeBonus: number
   lifeBonus: number
+  path: PathId | null
+  stage: number
+  health: number
+  maxHealth: number
+  energy: number
+  maxEnergy: number
+  level: number
+  xp: number
+  xpNext: number
+  kills: number
+  bossHealth: number
+  bossMaxHealth: number
+  bossDefeated: boolean
+  portalOpen: boolean
+  loot: string[]
+  skillCooldowns: [number, number, number]
+  message: string
 }
 
 export function createRun(totalCores: number, rules = CONFIG): RunState {
@@ -40,7 +69,48 @@ export function createRun(totalCores: number, rules = CONFIG): RunState {
     invulnerable: 0,
     timeBonus: 0,
     lifeBonus: 0,
+    path: null,
+    stage: 1,
+    health: rules.combat.maxHealth,
+    maxHealth: rules.combat.maxHealth,
+    energy: rules.combat.maxEnergy,
+    maxEnergy: rules.combat.maxEnergy,
+    level: 1,
+    xp: 0,
+    xpNext: 100,
+    kills: 0,
+    bossHealth: rules.combat.bossHealth,
+    bossMaxHealth: rules.combat.bossHealth,
+    bossDefeated: false,
+    portalOpen: false,
+    loot: [],
+    skillCooldowns: [0, 0, 0],
+    message: '',
   }
+}
+
+export function choosePath(s: RunState, path: PathId): RunState {
+  const definition = PATHS[path]
+  return { ...s, path, energy: s.maxEnergy, message: `${definition.title} selected` }
+}
+
+export function gainXp(s: RunState, amount: number): { state: RunState; levels: number } {
+  let next = { ...s, xp: s.xp + Math.max(0, Math.floor(amount)) }
+  let levels = 0
+  while (next.xp >= next.xpNext) {
+    next = {
+      ...next,
+      xp: next.xp - next.xpNext,
+      level: next.level + 1,
+      xpNext: Math.round(next.xpNext * 1.28),
+      maxHealth: next.maxHealth + 12,
+      health: next.maxHealth + 12,
+      maxEnergy: next.maxEnergy + 7,
+      energy: next.maxEnergy + 7,
+    }
+    levels += 1
+  }
+  return { state: next, levels }
 }
 
 export function tick(s: RunState, dt: number): RunState {
@@ -54,12 +124,13 @@ export function tick(s: RunState, dt: number): RunState {
     comboTimer,
     combo: comboTimer > 0 ? s.combo : 0,
     invulnerable: Math.max(0, s.invulnerable - dt),
+    energy: Math.min(s.maxEnergy, s.energy + CONFIG.combat.energyRegen * dt),
   }
   if (timeLeft <= 0) return { ...next, phase: 'lost', loseReason: 'time' }
   return next
 }
 
-/** A core was picked up. Returns the new state and the points it was worth (for popups). */
+/** Legacy core pickup rule kept for the starter's pure rule coverage and score screen. */
 export function collect(s: RunState, rules = CONFIG): { state: RunState; points: number } {
   if (s.phase !== 'playing') return { state: s, points: 0 }
   const combo = Math.min(rules.score.comboMax, s.comboTimer > 0 ? s.combo + 1 : 1)
@@ -74,17 +145,15 @@ export function collect(s: RunState, rules = CONFIG): { state: RunState; points:
   return { state: next, points }
 }
 
-/** The player was hit or fell. Ignored while invulnerable unless `fell` (falling always costs a life). */
 export function damage(s: RunState, fell = false, rules = CONFIG): { state: RunState; hurt: boolean } {
   if (s.phase !== 'playing') return { state: s, hurt: false }
   if (!fell && s.invulnerable > 0) return { state: s, hurt: false }
   const lives = s.lives - 1
-  const next: RunState = { ...s, lives, combo: 0, comboTimer: 0, invulnerable: rules.run.invulnerable }
+  const next: RunState = { ...s, lives, combo: 0, comboTimer: 0, invulnerable: rules.run.invulnerable, health: Math.max(0, s.health - s.maxHealth * 0.35) }
   if (lives <= 0) return { state: { ...next, lives: 0, phase: 'lost', loseReason: 'lives' }, hurt: true }
-  return { state: next, hurt: true }
+  return { state: { ...next, health: next.maxHealth }, hurt: true }
 }
 
-/** Star rating on the results screen: 1 for finishing, +1 at half time left, +1 with no hits. */
 export function stars(s: RunState, rules = CONFIG): number {
   if (s.phase !== 'won') return 0
   let n = 1

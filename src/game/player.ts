@@ -4,6 +4,8 @@ import { CONFIG } from './config'
 import { tuning } from './tuning'
 import type { MovingPlatform } from './world'
 
+// The playable model is copied from the public convergence-of-worlds repository.
+
 export type PlayerIntent = { moveX: number; moveY: number; sprint: boolean; jumpPressed: boolean; jumpHeld: boolean; dashPressed: boolean }
 export type PlayerEvent = { type: 'jump' } | { type: 'land'; impact: number } | { type: 'dash' }
 
@@ -26,6 +28,7 @@ export class Player {
   private readonly model = new THREE.Group()
   private readonly eyes: THREE.Mesh
   private readonly shadow: THREE.Mesh
+  private readonly aura: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
   private jumping = false
@@ -38,7 +41,7 @@ export class Player {
   readonly safe = new THREE.Vector3()
   private safeTimer = 0
 
-  constructor(private readonly physics: Physics, spawn: THREE.Vector3, private readonly movers: MovingPlatform[]) {
+  constructor(private readonly physics: Physics, spawn: THREE.Vector3, private readonly movers: MovingPlatform[], private readonly assetModel?: THREE.Object3D) {
     const world = physics.world
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y, spawn.z))
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(P.halfHeight, P.radius).setFriction(0), this.body)
@@ -54,6 +57,10 @@ export class Player {
     this.eyes = this.buildModel()
     this.model.rotation.order = 'YXZ'
     this.root.add(this.model)
+    this.aura = new THREE.Mesh(new THREE.TorusGeometry(P.radius * 1.45, 0.055, 8, 28), new THREE.MeshStandardMaterial({ color: '#8b5cf6', emissive: '#8b5cf6', emissiveIntensity: 2.5, roughness: 0.3 }))
+    this.aura.rotation.x = -Math.PI / 2
+    this.aura.position.y = -0.92
+    this.root.add(this.aura)
     physics.bind(this.body, this.root)
 
     this.shadow = new THREE.Mesh(
@@ -75,6 +82,12 @@ export class Player {
 
   get dashing(): boolean {
     return this.dashTime > 0
+  }
+
+  setPathColor(color: string): void {
+    const material = this.aura.material as THREE.MeshStandardMaterial
+    material.color.set(color)
+    material.emissive.set(color)
   }
 
   /** One fixed step. `cameraYaw` makes stick/WASD movement camera-relative. */
@@ -228,6 +241,23 @@ export class Player {
   }
 
   private buildModel(): THREE.Mesh {
+    if (this.assetModel) {
+      const imported = this.assetModel.clone(true)
+      imported.name = 'ConvergencePlayerModel'
+      imported.scale.setScalar(1.05)
+      imported.position.y = -0.88
+      imported.traverse(child => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true
+          child.receiveShadow = true
+        }
+      })
+      this.model.add(imported)
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 2.2 }))
+      marker.visible = false
+      this.model.add(marker)
+      return marker
+    }
     const shell = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.45, metalness: 0.05 })
     const accent = new THREE.MeshStandardMaterial({ color: '#ff7a45', roughness: 0.5 })
     const dark = new THREE.MeshStandardMaterial({ color: '#23213a', roughness: 0.3, metalness: 0.2 })

@@ -1,6 +1,19 @@
 {
   "version": 2,
-  "groups": {},
+  "groups": {
+    "models": {
+      "name": "Models",
+      "order": 10
+    }
+  },
   "bundles": {},
-  "assets": {}
+  "assets": {
+    "assets/models/player.glb": {
+      "path": "/manus-storage/public/game/sha256/dbdcc009841a9e1ade0a02037c99f52ca66d524f2d2eb4a617274dcb0f907351.glb",
+      "sha256": "sha256:dbdcc009841a9e1ade0a02037c99f52ca66d524f2d2eb4a617274dcb0f907351",
+      "size": 23072684,
+      "assetType": "model",
+      "groupId": "models"
+    }
+  }
 }

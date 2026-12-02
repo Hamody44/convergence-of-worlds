@@ -1,10 +1,12 @@
 import './styles/main.css'
 import { Audio } from './engine/audio'
+import { Assets } from './engine/assets'
 import { I18n, resolveLocale } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game } from './game/game'
+import type { PathId } from './game/rules'
 import { TouchControls } from './ui/touch'
 import { Ui } from './ui/ui'
 
@@ -17,6 +19,7 @@ async function boot(): Promise<void> {
   const input = new Input(canvas)
   const audio = new Audio()
   let game: Game | undefined
+  let selectedPath: PathId = 'martial'
   let lockLostAt = 0
 
   const applySettings = (d: SaveData) => {
@@ -26,11 +29,12 @@ async function boot(): Promise<void> {
     if (game) game.reducedMotion = d.reducedMotion
   }
 
-  const startRun = (tutorial: boolean) => {
+  const startRun = (tutorial: boolean, path: PathId = selectedPath) => {
     if (!game) return
     audio.unlock()
     audio.startMusic()
-    game.start(tutorial)
+    selectedPath = path
+    game.start(tutorial, path)
     ui.show('hud')
     loop.resetAccumulator()
     input.lockPointer()
@@ -50,7 +54,8 @@ async function boot(): Promise<void> {
   }
 
   const ui = new Ui(i18n, save, audio, input, {
-    play: () => startRun(!save.data.tutorialDone),
+    play: () => ui.show('paths'),
+    choosePath: path => startRun(!save.data.tutorialDone, path),
     restart: () => startRun(false),
     resume,
     quit: () => {
@@ -81,6 +86,7 @@ async function boot(): Promise<void> {
     track(document.fonts.ready),
   ])
   await physics.initPhysics()
+  const playerModel = (await new Assets().gltf('/assets/models/player.glb')).scene
   if (firstRun) {
     save.update({ quality: suggestQuality() })
     ui.refreshSettings()
@@ -96,7 +102,7 @@ async function boot(): Promise<void> {
       input.unlockPointer()
       window.setTimeout(() => ui.showResults(run), run.phase === 'won' ? 1400 : 900)
     },
-  })
+  }, playerModel)
   game.reducedMotion = save.data.reducedMotion
   if (import.meta.env.DEV) {
     const [{ registerGameTuning }, { tuning }] = await Promise.all([
@@ -114,7 +120,7 @@ async function boot(): Promise<void> {
         if (g.mode === 'playing') pause()
         else if (g.mode === 'paused' && ui.screen === 'pause') resume()
       }
-      ui.frame(frameSeconds)
+      ui.frame()
       loop.paused = g.mode === 'paused'
       g.render(alpha, frameSeconds)
       if (g.mode === 'playing' || g.mode === 'ended') ui.updateHud(g.run, g.compass())

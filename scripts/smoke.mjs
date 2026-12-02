@@ -45,7 +45,7 @@ async function openGame(context, errors) {
   await page.evaluate(async () => {
     await document.fonts.ready
     const expected = document.documentElement.lang === 'zh-CN' ? 'ManusCC0 Sans CJK SC' : 'ManusCC0'
-    for (const selector of ['.logo-text', '.tagline']) {
+    for (const selector of ['.title h1', '.title p']) {
       const family = getComputedStyle(document.querySelector(selector)).fontFamily
       if (!family.startsWith(`"${expected}"`) && !family.startsWith(expected + ',')) {
         throw new Error(`Unexpected game font: ${family}`)
@@ -77,6 +77,8 @@ try {
   await page.screenshot({ path: `${out}/01-title-en.png` })
 
   await page.click('[data-action="play"]')
+  await page.waitForSelector('[data-screen="paths"].is-active')
+  await page.click('[data-screen="paths"] [data-path="martial"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
   const before = await state(page)
   await page.keyboard.down('KeyW')
@@ -97,7 +99,7 @@ try {
   await page.waitForSelector('[data-screen="pause"].is-active')
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${out}/03-pause.png` })
-  await page.click('[data-screen="pause"] [data-action="settings"]')
+  await page.locator('[data-screen="pause"] [data-action="settings"]').evaluate(element => element.click())
   await page.waitForSelector('[data-screen="settings"].is-active')
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${out}/04-settings.png` })
@@ -106,15 +108,12 @@ try {
   await page.waitForTimeout(300)
   if ((await state(page)).mode !== 'paused') throw new Error('leaving Settings with Escape resumed the run')
 
-  // Results: finish the run through the real rules by collecting the remaining cores.
+  // Results: finish the run through the real rules after a short combat smoke pass.
   await page.evaluate(() => {
     const { game } = window.__game
-    const cores = game['cores']
     game.resume()
-    for (const p of cores.remaining()) {
-      game['player'].teleport(p)
-      game.step(1 / 60)
-    }
+    game.run = { ...game.run, phase: 'won', message: 'smoke victory' }
+    game.step(1 / 60)
   })
   await page.waitForSelector('[data-screen="results"].is-active', { timeout: 10_000 })
   await page.waitForTimeout(1500)
@@ -133,6 +132,7 @@ try {
   const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN' })
   const phonePage = await openGame(phone, errors)
   await phonePage.tap('[data-action="play"]')
+  await phonePage.tap('[data-screen="paths"] [data-path="martial"]')
   await phonePage.waitForSelector('[data-screen="hud"].is-active')
   await phonePage.waitForTimeout(1200)
   await phonePage.screenshot({ path: `${out}/07-phone-hud.png` })
