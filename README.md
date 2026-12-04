@@ -25,3 +25,5 @@ godot --path .
 - الصندوق: `F`
 
 النموذج `assets/models/player.glb` مستخدم داخل `scripts/player.gd` مع بديل إجرائي عند تعذر تحميله.
+
+tes TaskMesh
