@@ -85,6 +85,24 @@ func get_damage_multiplier() -> float:
 func get_energy_multiplier() -> float:
 	return get_damage_multiplier()
 
+func get_effective_stat(stat_name: String) -> float:
+	var stat_value := 0.0
+	var base_stat_names := [
+		"strength", "wisdom", "agility", "speed", "willpower",
+		"health", "mana", "qi", "aura", "sword_skill"
+	]
+	if stat_name in base_stat_names:
+		var base_value: Variant = get(stat_name)
+		if typeof(base_value) == TYPE_INT or typeof(base_value) == TYPE_FLOAT:
+			stat_value = float(base_value)
+	for equipment: Dictionary in [equipped_weapon, equipped_armor]:
+		var bonuses: Variant = equipment.get("stats", {})
+		if bonuses is Dictionary:
+			var bonus: Variant = bonuses.get(stat_name, 0.0)
+			if typeof(bonus) == TYPE_INT or typeof(bonus) == TYPE_FLOAT:
+				stat_value += float(bonus)
+	return stat_value
+
 func get_level_title(arabic: bool = false) -> String:
 	var index := clampi((level - 1) / 5, 0, 5)
 	var english := ["Novice", "Awakened", "Pathfinder", "Ascendant", "Champion", "World Walker"]

@@ -77,7 +77,7 @@ func _build_world() -> void:
 	_make_box("ObstacleB", Vector3(5.0, 0.75, -1.0), Vector3(2.0, 1.5, 4.0), Color("#0e7490"))
 	_make_box("ObstacleC", Vector3(0.0, 0.6, 7.0), Vector3(5.0, 1.2, 2.0), Color("#b45309"))
 	var label := Label3D.new()
-	label.text = "ASCENSION — PHASE 6"
+	label.text = "CONVERGENCE OF WORLDS"
 	label.position = Vector3(0.0, 4.0, -10.0)
 	label.font_size = 48
 	label.modulate = Color("#f8fafc")
@@ -90,7 +90,7 @@ func _build_player() -> void:
 	player.stats = STATS_SCRIPT.new()
 	player.stats.load_from_disk()
 	player.stats.path_selected.connect(_on_path_selected)
-	player.stats.skill_changed.connect(_on_skill_changed)
+	player.skill_used.connect(_on_skill_used)
 	player.position = Vector3(0.0, 0.2, 6.0)
 	player.arena_spawn_position = player.position
 	add_child(player)
@@ -361,9 +361,7 @@ func _on_path_selected(_path_value: PlayerStats.Path) -> void:
 	if main_menu != null and not main_menu.menu_visible:
 		main_menu.visible = true
 
-func _on_skill_changed(skill_id: String, unlocked: bool) -> void:
-	if not unlocked:
-		return
+func _on_skill_used(_skill_id: String) -> void:
 	var story_quest := ""
 	match player.stats.chosen_path:
 		PlayerStats.Path.MARTIAL_ARTS: story_quest = "martial_oath"

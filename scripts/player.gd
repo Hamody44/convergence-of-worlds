@@ -1,9 +1,12 @@
-gdscript
 class_name ActionRPGPlayer
 extends CharacterBody3D
 
 signal health_changed(current: float, maximum: float)
 signal energy_changed(current: float, maximum: float)
+signal skill_state_changed(slot: int, skill_name: String, unlocked: bool, cooldown_ratio: float, enough_energy: bool)
+signal skill_used(skill_id: String)
+signal defeated
+signal respawned
 
 @export var max_health: float = 120.0
 @export var max_energy: float = 100.0
@@ -32,7 +35,14 @@ const DASH_SPEED: float = 22.0
 const DASH_DURATION: float = 0.18
 const DASH_COOLDOWN_TIME: float = 0.8
 const DASH_ENERGY_COST: float = 20.0
+const SKILL_ENERGY_COSTS := {1: 10.0, 2: 15.0, 3: 20.0}
+const SKILL_COOLDOWNS := {1: 3.0, 2: 4.0, 3: 6.0}
+const SKILL_DAMAGE_MULTIPLIERS := {1: 1.5, 2: 1.9, 3: 2.4}
 var dash_direction: Vector3 = Vector3.FORWARD
+var skill_cooldowns: Dictionary = {1: 0.0, 2: 0.0, 3: 0.0}
+var is_defeated: bool = false
+var active_attack_damage: float = 18.0
+var skill_state_refresh_timer: float = 0.0
 
 var screen_shake_intensity: float = 0.0
 var screen_shake_duration: float = 0.0
@@ -47,15 +57,62 @@ func _ready() -> void:
 	_build_player_nodes()
 	_build_camera_rig()
 	_build_hitbox()
+	if stats != null:
+		stats.path_selected.connect(_on_path_selected)
+		stats.stat_changed.connect(_on_stats_changed)
+		stats.equipment_changed.connect(_on_equipment_changed)
+		stats.ascension_changed.connect(_on_ascension_changed)
+		stats.level_up.connect(_on_level_up)
+		_update_effective_stats(true)
 
 func refresh_after_load() -> void:
 	if stats != null:
-		max_health = 100.0 + float(stats.get_effective_stat("health")) + float(stats.level) * 15.0
-		max_energy = 80.0 + float(stats.get_effective_stat("mana" if stats.chosen_path == PlayerStats.Path.MAGIC else ("qi" if stats.chosen_path == PlayerStats.Path.CULTIVATION else "willpower"))) + float(stats.level) * 10.0
+		_update_effective_stats(true)
+
+func _update_effective_stats(fill_resources: bool = false) -> void:
+	if stats == null:
+		return
+	max_health = 100.0 + stats.get_effective_stat("health") + float(stats.level) * 15.0
+	var energy_stat := "willpower"
+	match stats.chosen_path:
+		PlayerStats.Path.MAGIC: energy_stat = "mana"
+		PlayerStats.Path.CULTIVATION: energy_stat = "qi"
+		PlayerStats.Path.KNIGHTHOOD: energy_stat = "aura"
+	max_energy = 80.0 + stats.get_effective_stat(energy_stat) + float(stats.level) * 10.0
+	if fill_resources:
 		health = max_health
 		energy = max_energy
-		health_changed.emit(health, max_health)
-		energy_changed.emit(energy, max_energy)
+	else:
+		health = minf(health, max_health)
+		energy = minf(energy, max_energy)
+	health_changed.emit(health, max_health)
+	energy_changed.emit(energy, max_energy)
+	refresh_skill_states()
+
+func _on_stats_changed(_stat_name: String, _new_value: int) -> void:
+	_update_effective_stats()
+
+func _on_path_selected(_path: PlayerStats.Path) -> void:
+	_update_effective_stats()
+
+func _on_level_up(_new_level: int) -> void:
+	_update_effective_stats()
+
+func _on_equipment_changed() -> void:
+	_update_effective_stats()
+
+func _on_ascension_changed(_rank: int, _progress: float) -> void:
+	_update_effective_stats()
+
+func _energy_name() -> String:
+	if stats == null:
+		return "PATH ENERGY"
+	match stats.chosen_path:
+		PlayerStats.Path.MARTIAL_ARTS: return "WILL ENERGY"
+		PlayerStats.Path.CULTIVATION: return "INNER QI"
+		PlayerStats.Path.MAGIC: return "MANA"
+		PlayerStats.Path.KNIGHTHOOD: return "AURA"
+	return "PATH ENERGY"
 
 func _build_player_nodes() -> void:
 	var collision := CollisionShape3D.new()
@@ -119,12 +176,20 @@ func _build_hitbox() -> void:
 	hit_box.body_entered.connect(_on_hitbox_body_entered)
 
 func _physics_process(delta: float) -> void:
+	if is_defeated:
+		return
 	_update_screen_shake(delta)
 	
 	if dash_cooldown > 0.0:
 		dash_cooldown -= delta
-	
-	if Input.is_action_just_pressed("skill_3") and dash_cooldown <= 0.0 and not is_dashing:
+	for slot: int in skill_cooldowns:
+		skill_cooldowns[slot] = maxf(float(skill_cooldowns[slot]) - delta, 0.0)
+	skill_state_refresh_timer -= delta
+	if skill_state_refresh_timer <= 0.0:
+		refresh_skill_states()
+		skill_state_refresh_timer = 0.1
+
+	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0 and not is_dashing:
 		_start_dash()
 	
 	if is_dashing:
@@ -141,8 +206,8 @@ func _physics_process(delta: float) -> void:
 	if touch_move.length_squared() > 0.01:
 		input_dir = Vector3(touch_move.x, 0.0, touch_move.y)
 	else:
-		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-		input_dir = Vector3(input_dir.x, 0.0, input_dir.y)
+		var keyboard_input := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+		input_dir = Vector3(keyboard_input.x, 0.0, keyboard_input.y)
 	
 	var cam_transform := camera.global_transform
 	var forward := -cam_transform.basis.z
@@ -180,6 +245,53 @@ func _physics_process(delta: float) -> void:
 		energy = minf(max_energy, energy + delta * 8.0)
 		energy_changed.emit(energy, max_energy)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("attack"):
+		basic_attack()
+		get_viewport().set_input_as_handled()
+		return
+	for slot: int in range(1, 4):
+		if event.is_action_pressed("skill_%d" % slot):
+			use_skill(slot)
+			get_viewport().set_input_as_handled()
+			return
+
+func refresh_skill_states() -> void:
+	if stats == null:
+		return
+	var definitions: Array = stats.get_skill_definitions(false)
+	for slot: int in range(1, 4):
+		var skill_name := "Skill %d" % slot
+		var unlocked := false
+		if definitions.size() >= slot:
+			var definition: Dictionary = definitions[slot - 1]
+			skill_name = String(definition.get("name", skill_name))
+			unlocked = stats.is_skill_unlocked(String(definition.get("id", "")))
+		var maximum_cooldown := float(SKILL_COOLDOWNS[slot])
+		var cooldown_ratio := float(skill_cooldowns[slot]) / maximum_cooldown
+		var enough_energy := energy >= float(SKILL_ENERGY_COSTS[slot])
+		skill_state_changed.emit(slot, skill_name, unlocked, cooldown_ratio, enough_energy)
+
+func use_skill(slot: int) -> bool:
+	if stats == null or slot < 1 or slot > 3:
+		return false
+	var definitions: Array = stats.get_skill_definitions(false)
+	if definitions.size() < slot:
+		return false
+	var definition: Dictionary = definitions[slot - 1]
+	var skill_id := String(definition.get("id", ""))
+	var energy_cost := float(SKILL_ENERGY_COSTS[slot])
+	if not stats.is_skill_unlocked(skill_id) or float(skill_cooldowns[slot]) > 0.0 or energy < energy_cost:
+		refresh_skill_states()
+		return false
+	energy -= energy_cost
+	energy_changed.emit(energy, max_energy)
+	skill_cooldowns[slot] = float(SKILL_COOLDOWNS[slot])
+	basic_attack(float(SKILL_DAMAGE_MULTIPLIERS[slot]))
+	skill_used.emit(skill_id)
+	refresh_skill_states()
+	return true
+
 func _start_dash() -> void:
 	if energy < DASH_ENERGY_COST:
 		return
@@ -214,7 +326,11 @@ func _update_screen_shake(delta: float) -> void:
 	else:
 		camera.position = Vector3.ZERO
 
-func basic_attack() -> void:
+func basic_attack(damage_multiplier: float = 1.0) -> void:
+	active_attack_damage = 18.0
+	if stats != null:
+		active_attack_damage += stats.get_effective_stat("strength") * 1.25
+	active_attack_damage *= damage_multiplier
 	hit_box.monitoring = true
 	_spawn_slash_effect()
 	var timer := get_tree().create_timer(0.25)
@@ -225,10 +341,7 @@ func basic_attack() -> void:
 
 func _on_hitbox_body_entered(body: Node3D) -> void:
 	if body.has_method("take_damage") and body != self:
-		var base_dmg := 18.0
-		if stats != null:
-			base_dmg += float(stats.get_effective_stat("strength")) * 1.25
-		body.take_damage(base_dmg)
+		body.take_damage(active_attack_damage)
 		trigger_screen_shake(0.15, 0.2)
 
 func take_damage(amount: float) -> void:
@@ -241,12 +354,21 @@ func take_damage(amount: float) -> void:
 	health_changed.emit(health, max_health)
 	trigger_screen_shake(0.3, 0.35)
 	if health <= 0.0:
-		_respawn()
+		is_defeated = true
+		velocity = Vector3.ZERO
+		defeated.emit()
 
-func _respawn() -> void:
+func respawn_at(spawn_position: Vector3) -> void:
+	if not is_defeated:
+		return
+	is_defeated = false
 	health = max_health
-	global_position = arena_spawn_position
+	energy = max_energy
+	global_position = spawn_position
+	velocity = Vector3.ZERO
 	health_changed.emit(health, max_health)
+	energy_changed.emit(energy, max_energy)
+	respawned.emit()
 
 func rotate_camera_by(delta_pixels: Vector2) -> void:
 	if camera_rig != null:

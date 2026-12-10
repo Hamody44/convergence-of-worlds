@@ -46,18 +46,19 @@ func _ready() -> void:
 	player.skill_state_changed.connect(_on_skill_state_changed)
 	player.defeated.connect(_on_player_defeated)
 	player.respawned.connect(_on_player_respawned)
-	player.level_up.connect(_on_player_level_up)
-	player.breakthrough_completed.connect(_on_breakthrough_completed)
+	player.stats.level_up.connect(_on_player_level_up)
+	player.stats.breakthrough_completed.connect(_on_breakthrough_completed)
 	player.stats.path_selected.connect(_on_path_selected)
 	player.stats.experience_changed.connect(_on_experience_changed)
 	player.stats.equipment_changed.connect(_refresh_gear_panel)
 	player.stats.quest_completed.connect(_on_quest_completed)
 	_on_health_changed(player.health, player.max_health)
-	_on_energy_changed(player.path_energy, player.max_path_energy, player._energy_name())
+	_on_energy_changed(player.energy, player.max_energy, player._energy_name())
 	_on_experience_changed(player.stats.experience, player.stats.experience_to_next_level)
 	level_label.text = "LEVEL %d" % player.stats.level
 	for slot: int in range(1, 4):
 		_add_skill_button(slot)
+	player.refresh_skill_states()
 	_update_path_visibility(player.stats.chosen_path != PlayerStats.Path.NONE)
 	set_stage(player.stats.current_stage)
 	_refresh_gear_panel()
@@ -356,12 +357,12 @@ func _on_health_changed(current: float, maximum: float) -> void:
 		_flash_status(color, 0.12)
 	previous_health = current
 
-func _on_energy_changed(current: float, maximum: float, energy_name: String) -> void:
+func _on_energy_changed(current: float, maximum: float, energy_name: String = "") -> void:
 	if energy_bar == null:
 		return
 	energy_bar.max_value = maximum
 	energy_bar.value = current
-	var localized_name := energy_name.to_upper()
+	var localized_name := (energy_name if not energy_name.is_empty() else player._energy_name()).to_upper()
 	if is_arabic:
 		var names := {"WILL ENERGY": "طاقة الإرادة", "INNER QI": "الـ Qi الداخلي", "MANA": "الـ Mana", "AURA": "الـ Aura", "PATH ENERGY": "طاقة المسار"}
 		localized_name = String(names.get(localized_name, localized_name))
@@ -434,10 +435,12 @@ func _on_quest_completed(quest_id: String) -> void:
 func _on_player_defeated() -> void:
 	respawn_overlay.visible = true
 	_set_touch_ui_visible(false)
+	get_tree().paused = true
 
 func _on_player_respawned() -> void:
 	respawn_overlay.visible = false
 	_set_touch_ui_visible(true)
+	get_tree().paused = false
 
 func _on_respawn_pressed() -> void:
 	if not player.is_defeated:
@@ -463,7 +466,7 @@ func set_language(arabic: bool) -> void:
 	respawn_title.text = "لقد سقطت" if is_arabic else "YOU FELL"
 	respawn_subtitle.text = "رحلتك لم تنتهِ بعد." if is_arabic else "Your journey is not over."
 	respawn_button.text = "إحياء" if is_arabic else "RESPAWN"
-	_on_energy_changed(player.path_energy, player.max_path_energy, player._energy_name())
+	_on_energy_changed(player.energy, player.max_energy, player._energy_name())
 	_on_experience_changed(player.stats.experience, player.stats.experience_to_next_level)
 	for slot: int in skill_buttons:
 		_refresh_skill_button(slot)
